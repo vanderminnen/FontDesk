@@ -430,3 +430,59 @@ enum FontSetActivator {
         return result.didRestore
     }
 }
+
+/// What happened when fonts were added to a font set.
+struct FontSetAddResult {
+    var added: [String] = []
+    var alreadyInSet: [String] = []
+    var notAvailable: [String] = []
+    var turnedOn: [String] = []
+    var turnedOff: [String] = []
+}
+
+/// Adds fonts to a font set and matches each My Fonts font to the state of the
+/// set. Used by drag and drop and by the Google Fonts browser.
+@MainActor
+enum FontSetMembership {
+    static func add(
+        _ names: [String],
+        to fontSetID: UUID,
+        sets: FontSetStore,
+        library: FontLibrary,
+        store: InactiveFontStore = InactiveFontStore()
+    ) -> FontSetAddResult {
+        var result = FontSetAddResult()
+        for name in names {
+            guard let current = sets.set(fontSetID) else { break }
+            if sets.contains(current.id, family: name) {
+                if !result.alreadyInSet.contains(name) { result.alreadyInSet.append(name) }
+                continue
+            }
+            let family = library.families.first { $0.name == name }
+            let held = store.heldFamilyNames().contains(name)
+            guard family != nil || held else {
+                if !result.notAvailable.contains(name) { result.notAvailable.append(name) }
+                continue
+            }
+            sets.add(name, to: current.id)
+            result.added.append(name)
+            if !current.isActive {
+                let usedByActiveSet = sets.sets.contains { $0.id != current.id && $0.isActive && $0.families.contains(name) }
+                if !usedByActiveSet, let family, family.source == .user {
+                    let outcome = store.hold(familyName: name, files: family.urls)
+                    if outcome.moved > 0 {
+                        result.turnedOff.append(name)
+                        library.refresh()
+                    }
+                }
+            } else if family == nil && held {
+                let outcome = store.restore(familyName: name)
+                if outcome.didRestore {
+                    result.turnedOn.append(name)
+                    library.refresh()
+                }
+            }
+        }
+        return result
+    }
+}
