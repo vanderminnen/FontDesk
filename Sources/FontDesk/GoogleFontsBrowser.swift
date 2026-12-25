@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Sheet that browses the Google Fonts catalog from fonts.google.com and
-/// installs families into My Fonts.
+/// installs families into My Fonts or a font set.
 struct GoogleFontsBrowser: View {
     @EnvironmentObject private var library: FontLibrary
     @EnvironmentObject private var google: GoogleFontsStore
@@ -235,11 +235,12 @@ struct GoogleFontsBrowser: View {
     private var detailColumn: some View {
         if let font = selectedFont {
             GoogleFontDetail(font: font, onReveal: onReveal)
+                .id(font.name)
         } else {
             ContentUnavailableView(
                 "Select a Font",
                 systemImage: "globe",
-                description: Text("Choose a Google font to see a preview and install it into My Fonts.")
+                description: Text("Choose a Google font to see a preview and install it into My Fonts or a font set.")
             )
         }
     }
@@ -285,9 +286,11 @@ struct GoogleFontDetail: View {
     @EnvironmentObject private var library: FontLibrary
     @EnvironmentObject private var google: GoogleFontsStore
     @EnvironmentObject private var preview: PreviewModel
+    @EnvironmentObject private var sets: FontSetStore
 
     let font: GoogleFont
     let onReveal: (String) -> Void
+    @State private var setMessage: String?
 
     private var installedFamilies: [FontFamily] {
         google.installedLibraryFamilies(for: font, in: library)
@@ -430,12 +433,29 @@ struct GoogleFontDetail: View {
                     } label: {
                         Label("Show in My Fonts", systemImage: "person")
                     }
-                    Button {
-                        openOnGoogleFonts()
+                    Menu {
+                        ForEach(sets.sets) { fontSet in
+                            let already = installedFamilies.allSatisfy { sets.contains(fontSet.id, family: $0.name) }
+                            Button {
+                                addToSet(fontSet)
+                            } label: {
+                                Label(setMenuTitle(fontSet), systemImage: already ? "checkmark" : "folder")
+                            }
+                            .disabled(already)
+                        }
                     } label: {
-                        Label("Open on Google Fonts", systemImage: "safari")
+                        Label("Add to Font Set", systemImage: "folder.badge.plus")
                     }
+                    .disabled(sets.sets.isEmpty)
+                    .help("Add this font to a font set in the sidebar")
                 }
+                Button {
+                    openOnGoogleFonts()
+                } label: {
+                    Label("Open on Google Fonts", systemImage: "safari")
+                }
+                noteForSets
+                setMessageText
                 Text("To remove this font, use Remove from My Fonts in the library.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -448,12 +468,26 @@ struct GoogleFontDetail: View {
                         Label("Install to My Fonts", systemImage: "arrow.down.circle")
                     }
                     .help("Download this family from fonts.google.com and install it into ~/Library/Fonts")
-                    Button {
-                        openOnGoogleFonts()
+                    Menu {
+                        ForEach(sets.sets) { fontSet in
+                            Button {
+                                installAndAdd(to: fontSet)
+                            } label: {
+                                Label(setMenuTitle(fontSet), systemImage: "folder.badge.plus")
+                            }
+                        }
                     } label: {
-                        Label("Open on Google Fonts", systemImage: "safari")
+                        Label("Install to Font Set", systemImage: "folder.badge.plus")
                     }
+                    .disabled(sets.sets.isEmpty)
+                    .help("Download this font into My Fonts and add it to a font set")
                 }
+                Button {
+                    openOnGoogleFonts()
+                } label: {
+                    Label("Open on Google Fonts", systemImage: "safari")
+                }
+                noteForSets
                 if case .failed(let message)? = google.installStates[font.name] {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -464,12 +498,78 @@ struct GoogleFontDetail: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Text("Install downloads this font's files from fonts.google.com into ~/Library/Fonts. Google Fonts are free to use under their open licenses. Font sets work after install.")
+                setMessageText
+                Text("Install downloads this font's files from fonts.google.com into ~/Library/Fonts. Google Fonts are free to use under their open licenses. Install to Font Set also adds the font to the set, and turns it off when the set is inactive.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    @ViewBuilder
+    private var noteForSets: some View {
+        if sets.sets.isEmpty {
+            Text("To install into a font set, make a font set in the sidebar first.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var setMessageText: some View {
+        if let setMessage {
+            Text(setMessage)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func setMenuTitle(_ fontSet: FontSet) -> String {
+        fontSet.isActive ? fontSet.name : "\(fontSet.name) (inactive)"
+    }
+
+    private func addToSet(_ fontSet: FontSet) {
+        let names = installedFamilies.map(\.name)
+        guard !names.isEmpty else { return }
+        let result = FontSetMembership.add(names, to: fontSet.id, sets: sets, library: library)
+        setMessage = summary(for: result, set: fontSet)
+    }
+
+    private func installAndAdd(to fontSet: FontSet) {
+        setMessage = nil
+        Task { @MainActor in
+            await google.install(font, library: library)
+            if case .failed = google.installStates[font.name] { return }
+            let names = google.installedLibraryFamilies(for: font, in: library).map(\.name)
+            guard !names.isEmpty else {
+                setMessage = "The font did not install into My Fonts, so FontDesk did not add it to \"\(fontSet.name)\"."
+                return
+            }
+            let result = FontSetMembership.add(names, to: fontSet.id, sets: sets, library: library)
+            setMessage = summary(for: result, set: fontSet)
+        }
+    }
+
+    private func summary(for result: FontSetAddResult, set fontSet: FontSet) -> String {
+        var parts: [String] = []
+        if !result.added.isEmpty {
+            parts.append("Added to \"\(fontSet.name)\".")
+        } else if !result.alreadyInSet.isEmpty {
+            parts.append("Already in \"\(fontSet.name)\".")
+        }
+        if !result.turnedOff.isEmpty {
+            parts.append("Turned off because this set is inactive. The files are kept in FontDesk.")
+        }
+        if !result.turnedOn.isEmpty {
+            parts.append("Turned on because this set is active.")
+        }
+        if !result.notAvailable.isEmpty {
+            parts.append("Not added: \(result.notAvailable.joined(separator: ", ")).")
+        }
+        return parts.joined(separator: " ")
     }
 
     private func openOnGoogleFonts() {
