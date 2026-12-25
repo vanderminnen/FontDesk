@@ -1,0 +1,18 @@
+FontDesk includes FontForge 20251009 for font conversion.
+
+FontForge is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+FontForge is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The full license text is in FontForge-COPYING.txt next to this file.
+
+FontForge source code and copyright notices:
+https://github.com/fontforge/fontforge
+
+FontForge is Copyright (c) 2000-2025 by its contributors. See the AUTHORS
+file in the FontForge source code for the list of contributors.
