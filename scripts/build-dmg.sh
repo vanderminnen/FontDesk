@@ -19,8 +19,8 @@ trap cleanup EXIT
 
 ditto "$APP_DIR" "$STAGE_DIR/$APP_NAME.app"
 ln -s /Applications "$STAGE_DIR/Applications"
-cat > "$STAGE_DIR/Read Me.txt" <<'EOF'
-FontDesk 1.0
+cat > "$STAGE_DIR/Read Me.txt" <<EOF
+FontDesk $VERSION
 
 Install:
 1. Drag FontDesk into the Applications folder.
@@ -32,7 +32,9 @@ FontDesk is not notarized by Apple. If macOS blocks FontDesk:
 3. Scroll down and click "Open Anyway".
 4. Click "Open Anyway" again and type your password if asked.
 
-FontDesk needs macOS 14 or later.
+FontDesk needs macOS 14 or later. On an Apple silicon Mac, install Rosetta 2
+when macOS asks. The app then opens.
+
 Font conversion uses FontForge (GPL license). See Resources/FontForge-COPYING.txt
 inside the app for the license text.
 EOF

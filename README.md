@@ -9,7 +9,7 @@ FontDesk is a font manager for macOS. It shows the fonts on your Mac and helps y
 - **Preview pane and preview window:** try your text in each font before you install it.
 - **Font folders and servers:** add local folders and network servers, and save server logins in the macOS Keychain.
 - **Google Fonts:** browse fonts.google.com in the app and install fonts into My Fonts.
-- **Font packaging:** copy a font set into one folder and zip it.
+- **Font packaging:** copy a font set into one folder with a font list.
 - **Font conversion:** convert one font, many fonts, or a whole font set with FontForge. Output formats: TTF, OTF, WOFF, WOFF2, Type 1 (PFB, PFM, AFM), PFB, PFA, PFM, AFM, and SVG.
 
 ## Requirements
