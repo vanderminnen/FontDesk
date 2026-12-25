@@ -382,7 +382,11 @@ struct ContentView: View {
 
             Section {
                 ForEach(sets.sets) { fontSet in
-                    setSidebarRow(fontSet)
+                    FontSetSidebarRow(
+                        fontSet: fontSet,
+                        onDropFonts: { addDroppedFonts($0, to: fontSet) },
+                        onDropFiles: { addDroppedFontFiles($0, to: fontSet) }
+                    )
                         .contextMenu {
                             Button(fontSet.isActive ? "Deactivate Set" : "Activate Set") {
                                 toggleSetActivation(fontSet)
@@ -536,25 +540,6 @@ struct ContentView: View {
             }
         }
         .tag(item)
-        .contentShape(Rectangle())
-    }
-
-    func setSidebarRow(_ fontSet: FontSet) -> some View {
-        HStack(spacing: 6) {
-            Label {
-                Text(fontSet.name)
-                    .lineLimit(1)
-            } icon: {
-                Image(systemName: fontSet.isActive ? "bolt.fill" : "folder")
-                    .foregroundStyle(fontSet.isActive ? Color.green : Color.secondary)
-            }
-            Spacer(minLength: 4)
-            Text("\(fontSet.families.count)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        .help(fontSet.isActive ? "Active font set" : "Inactive font set")
-        .tag(SidebarItem.set(fontSet.id))
         .contentShape(Rectangle())
     }
 
