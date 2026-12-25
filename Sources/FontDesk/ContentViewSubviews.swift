@@ -42,6 +42,7 @@ struct FontRow: View {
         .padding(.vertical, 3)
         .contentShape(Rectangle())
         .help(FontLocationText.tooltip(for: family.urls))
+        .draggable(FontDropPayload(familyNames: [family.name]))
     }
 }
 
@@ -69,6 +70,7 @@ struct InactiveFontRow: View {
         }
         .padding(.vertical, 3)
         .help("This font is turned off. Activate the set to turn it on again.")
+        .draggable(FontDropPayload(familyNames: [name]))
     }
 }
 
@@ -136,6 +138,7 @@ struct FolderFontRow: View {
         .padding(.vertical, 3)
         .contentShape(Rectangle())
         .help(FontLocationText.tooltip(for: font.fileURLs))
+        .draggable(FontDropPayload(familyNames: [font.family], fileURLs: font.isAdobeManaged ? [] : font.fileURLs))
     }
 }
 
