@@ -8,7 +8,9 @@ FontDesk is a font manager for macOS. It shows the fonts on your Mac and helps y
 - **Font sets:** group fonts, drag fonts from the list onto a set in the sidebar to add them, and activate or deactivate a set. Deactivating a set turns off its fonts from My Fonts and keeps their files in the FontDesk Inactive Fonts folder. Activating the set turns them on again. macOS, all-users and Adobe fonts stay as they are.
 - **Preview pane and preview window:** try your text in each font before you install it.
 - **Font folders and servers:** add local folders and network servers, and save server logins in the macOS Keychain.
+- **Adobe Fonts:** sign in to fonts.adobe.com in a FontDesk pop-up window and choose Add family on a font. FontDesk keeps your Adobe session, so you stay signed in next time. Sign in with your Adobe ID in the pop-up; sign-in buttons that open Google, Apple, Facebook or Microsoft in your browser do not sign FontDesk in. The Creative Cloud desktop app installs the font on your Mac, and FontDesk shows it as an active Adobe font. No separate web browser is needed. A FontDesk style sheet makes Adobe Fonts pages look like FontDesk; use the FontDesk Style switch in the window to turn it on or off. Adobe sign-in pages are never changed.
 - **Google Fonts:** search fonts.google.com in the app and install fonts into My Fonts or straight into a font set. No account or API key is needed.
+- **Find font from image:** upload a picture of text and get a list of fonts that look like it. Each match shows a sample, the font type (free or commercial), where to get it, and if the font is on this Mac. You can open an installed match in FontDesk, or search the match name in the Google Fonts or Adobe Fonts window. This feature uses the WhatFontIs.com font finder and needs a free WhatFontIs API key (200 checks a day). FontDesk keeps the key in the macOS Keychain.
 - **Font packaging:** copy a font set into one folder with a font list.
 - **Font conversion:** convert one font, many fonts, or a whole font set with FontForge. Output formats: TTF, OTF, WOFF, WOFF2, Type 1 (PFB, PFM, AFM), PFB, PFA, PFM, AFM, and SVG.
 
@@ -16,6 +18,9 @@ FontDesk is a font manager for macOS. It shows the fonts on your Mac and helps y
 
 - macOS 14 or later
 - Intel Mac, or Apple silicon Mac with Rosetta 2
+- Adobe Fonts need the Adobe Creative Cloud desktop app and an Adobe account with Adobe Fonts
+- Find font from image needs a free WhatFontIs.com account and API key
+- Find font from image sends the picture to WhatFontIs.com. Font matching by [WhatFontIs.com](https://www.whatfontis.com/).
 
 ## Install
 
