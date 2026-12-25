@@ -57,6 +57,10 @@ struct ContentView: View {
     @State var sidebarItem: SidebarItem? = .dashboard
     @State var searchText = ""
     @State var showGoogleFonts = false
+    @State var googleFontsInitialSearch = ""
+    @State var showAdobeFonts = false
+    @State var showFindFont = false
+    @State var adobeFontsURL: URL = AdobeFontsService.homeURL
 
     @State var setEditor: SetEditor?
     @State var setEditorName = ""
@@ -289,8 +293,44 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showGoogleFonts) {
             GoogleFontsBrowser(
-                onClose: { showGoogleFonts = false },
-                onReveal: { familyID in revealGoogleFont(familyID) }
+                initialSearch: googleFontsInitialSearch,
+                onClose: {
+                    showGoogleFonts = false
+                    googleFontsInitialSearch = ""
+                },
+                onReveal: { familyID in revealGoogleFont(familyID) },
+                onShowSet: { setID in
+                    showGoogleFonts = false
+                    googleFontsInitialSearch = ""
+                    sidebarItem = .set(setID)
+                }
+            )
+        }
+        .sheet(isPresented: $showAdobeFonts) {
+            AdobeFontsBrowser(startURL: adobeFontsURL, onClose: { showAdobeFonts = false })
+        }
+        .sheet(isPresented: $showFindFont) {
+            FindFontFromImageSheet(
+                onClose: { showFindFont = false },
+                onSearchGoogle: { query in
+                    showFindFont = false
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 400_000_000)
+                        googleFontsInitialSearch = query
+                        showGoogleFonts = true
+                    }
+                },
+                onSearchAdobe: { query in
+                    showFindFont = false
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 400_000_000)
+                        presentAdobeFonts(at: AdobeFontsService.searchURL(for: query) ?? AdobeFontsService.homeURL)
+                    }
+                },
+                onShowFamily: { familyID in
+                    showFindFont = false
+                    revealIdentifiedFamily(familyID)
+                }
             )
         }
         .sheet(item: $convertRequest) { request in
@@ -507,11 +547,10 @@ struct ContentView: View {
                 icon: "cloud.fill",
                 status: adobeStatusText,
                 actions: [
-                    .init(title: "Sign In to Adobe", help: "Open Adobe's official sign-in page in your browser", run: { openURL("https://account.adobe.com/") }),
-                    .init(title: "Open Adobe Fonts", help: "Open the Adobe Fonts website", run: { openURL("https://fonts.adobe.com") }),
+                    .init(title: "Add Adobe Fonts…", help: "Sign in to Adobe Fonts and add fonts in a FontDesk window. Creative Cloud installs them on this Mac.", run: { presentAdobeFonts(at: AdobeFontsService.homeURL) }),
                     .init(title: "Open Creative Cloud", help: "Open the Creative Cloud desktop app", run: { openCreativeCloud() })
                 ],
-                caption: "Sign in to Adobe in your browser or in Creative Cloud. Active Adobe fonts show here."
+                caption: "Add fonts at fonts.adobe.com in FontDesk. Creative Cloud installs them on this Mac. Active Adobe fonts show here."
             )
 
             SidebarServiceSection(
