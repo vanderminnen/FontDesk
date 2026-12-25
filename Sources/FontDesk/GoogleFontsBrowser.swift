@@ -11,8 +11,12 @@ struct GoogleFontsBrowser: View {
     @State private var searchText = ""
     @State private var selectedName: String?
 
+    /// Text to put in the search field when the browser opens, for example a
+    /// font name sent from Find Font from Image.
+    var initialSearch: String = ""
     let onClose: () -> Void
     let onReveal: (String) -> Void
+    let onShowSet: (UUID) -> Void
 
     private var filteredFonts: [GoogleFont] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
@@ -43,21 +47,38 @@ struct GoogleFontsBrowser: View {
         .frame(width: 800, height: 580)
         .background(Color(nsColor: .windowBackgroundColor))
         .task {
+            let trimmed = initialSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+            if searchText.isEmpty, !trimmed.isEmpty {
+                searchText = trimmed
+            }
             google.loadCachedCatalog()
-            pickFirstIfNeeded()
+            syncSelectionToFilter()
             await google.prepareCatalog()
-            pickFirstIfNeeded()
+            syncSelectionToFilter()
         }
-        .onChange(of: selectedName) { _, _ in
-            if let font = selectedFont {
+        .onChange(of: searchText) { _, _ in
+            syncSelectionToFilter()
+        }
+        .onChange(of: selectedName) { _, newValue in
+            if newValue == nil {
+                syncSelectionToFilter()
+            } else if let font = selectedFont {
                 google.loadPreview(for: font)
             }
         }
     }
 
-    private func pickFirstIfNeeded() {
-        guard selectedName == nil, !google.catalog.isEmpty else { return }
-        selectedName = filteredFonts.first?.name
+    /// Keeps the detail column on a font that is in the current results. When
+    /// the selected font is filtered out, the first result is selected.
+    private func syncSelectionToFilter() {
+        let results = filteredFonts
+        if let name = selectedName, results.contains(where: { $0.name == name }) {
+            return
+        }
+        let newName = results.first?.name
+        if newName != selectedName {
+            selectedName = newName
+        }
     }
 
     // MARK: Header
@@ -176,11 +197,13 @@ struct GoogleFontsBrowser: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             let installedNames = google.installedGoogleNames(in: library)
+            let turnedOffNames = google.turnedOffGoogleNames()
             List(selection: $selectedName) {
                 ForEach(filteredFonts) { font in
                     GoogleFontRow(
                         font: font,
                         isInstalled: installedNames.contains(font.name),
+                        isTurnedOff: turnedOffNames.contains(font.name),
                         isWorking: google.isWorking(font.name)
                     )
                     .tag(font.name)
@@ -234,8 +257,14 @@ struct GoogleFontsBrowser: View {
     @ViewBuilder
     private var detailColumn: some View {
         if let font = selectedFont {
-            GoogleFontDetail(font: font, onReveal: onReveal)
+            GoogleFontDetail(font: font, onReveal: onReveal, onShowSet: onShowSet)
                 .id(font.name)
+        } else if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !google.catalog.isEmpty {
+            ContentUnavailableView(
+                "No Results",
+                systemImage: "magnifyingglass",
+                description: Text("No Google font matches \"\(searchText.trimmingCharacters(in: .whitespacesAndNewlines))\".")
+            )
         } else {
             ContentUnavailableView(
                 "Select a Font",
@@ -251,6 +280,7 @@ struct GoogleFontsBrowser: View {
 struct GoogleFontRow: View {
     let font: GoogleFont
     let isInstalled: Bool
+    let isTurnedOff: Bool
     let isWorking: Bool
 
     var body: some View {
@@ -273,6 +303,11 @@ struct GoogleFontRow: View {
                     .font(.caption)
                     .foregroundStyle(.green)
                     .help("Installed in My Fonts")
+            } else if isTurnedOff {
+                Image(systemName: "bolt.slash")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Turned off in FontDesk. Activate its font set to turn it on.")
             }
         }
         .padding(.vertical, 2)
@@ -290,10 +325,23 @@ struct GoogleFontDetail: View {
 
     let font: GoogleFont
     let onReveal: (String) -> Void
+    let onShowSet: (UUID) -> Void
     @State private var setMessage: String?
 
     private var installedFamilies: [FontFamily] {
         google.installedLibraryFamilies(for: font, in: library)
+    }
+
+    /// Family names of this Google font that FontDesk turned off and keeps in
+    /// its Inactive Fonts folder.
+    private var turnedOffFamilyNames: [String] {
+        google.turnedOffFamilyNames(for: font)
+    }
+
+    private var turnedOffSets: [FontSet] {
+        let names = Set(turnedOffFamilyNames)
+        guard !names.isEmpty else { return [] }
+        return sets.sets.filter { fontSet in fontSet.families.contains { names.contains($0) } }
     }
 
     private var previewSource: PreviewFontSource? {
@@ -460,6 +508,8 @@ struct GoogleFontDetail: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if !turnedOffFamilyNames.isEmpty {
+                turnedOffSection
             } else {
                 HStack(spacing: 10) {
                     Button {
@@ -507,6 +557,71 @@ struct GoogleFontDetail: View {
         }
     }
 
+    /// Shown for a Google font that is already installed, but turned off
+    /// because FontDesk keeps its files in the Inactive Fonts folder.
+    @ViewBuilder
+    private var turnedOffSection: some View {
+        Label("Turned off in FontDesk", systemImage: "bolt.slash.fill")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        Text(turnedOffExplanation)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 10) {
+            if let fontSet = turnedOffSets.first {
+                Button {
+                    onShowSet(fontSet.id)
+                } label: {
+                    Label("Show Font Set", systemImage: "folder")
+                }
+                .help("Open \"\(fontSet.name)\" in the sidebar")
+            }
+            Menu {
+                ForEach(sets.sets) { fontSet in
+                    let already = turnedOffFamilyNames.allSatisfy { sets.contains(fontSet.id, family: $0) }
+                    Button {
+                        addToSet(fontSet)
+                    } label: {
+                        Label(setMenuTitle(fontSet), systemImage: already ? "checkmark" : "folder")
+                    }
+                    .disabled(already)
+                }
+            } label: {
+                Label("Add to Font Set", systemImage: "folder.badge.plus")
+            }
+            .disabled(sets.sets.isEmpty)
+            .help("Add this font to a font set in the sidebar")
+        }
+        Button {
+            openOnGoogleFonts()
+        } label: {
+            Label("Open on Google Fonts", systemImage: "safari")
+        }
+        noteForSets
+        setMessageText
+        Text("FontDesk keeps this font's files in its Inactive Fonts folder. Do not install it again. Activate the font set to turn the font on, or add it to an active set.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var turnedOffExplanation: String {
+        let holders = turnedOffSets
+        let inactiveHolders = holders.filter { !$0.isActive }
+        if inactiveHolders.count == 1 {
+            return "This font is installed and turned off because the font set \"\(inactiveHolders[0].name)\" is inactive."
+        }
+        if inactiveHolders.count > 1 {
+            let names = inactiveHolders.map { "\"\($0.name)\"" }.joined(separator: ", ")
+            return "This font is installed and turned off because these font sets are inactive: \(names)."
+        }
+        if holders.count == 1 {
+            return "This font is installed and turned off in FontDesk. It is in the font set \"\(holders[0].name)\"."
+        }
+        return "This font is installed and turned off in FontDesk."
+    }
+
     @ViewBuilder
     private var noteForSets: some View {
         if sets.sets.isEmpty {
@@ -532,7 +647,7 @@ struct GoogleFontDetail: View {
     }
 
     private func addToSet(_ fontSet: FontSet) {
-        let names = installedFamilies.map(\.name)
+        let names = installedFamilies.isEmpty ? turnedOffFamilyNames : installedFamilies.map(\.name)
         guard !names.isEmpty else { return }
         let result = FontSetMembership.add(names, to: fontSet.id, sets: sets, library: library)
         setMessage = summary(for: result, set: fontSet)
