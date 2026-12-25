@@ -89,7 +89,7 @@ struct KeychainPasswordStore: PasswordStoring {
             kSecAttrAccount as String: id.uuidString
         ]
         let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errItemNotFound else {
+        guard status == errSecSuccess || status == errSecItemNotFound else {
             throw SavedServerError.keychain(Int(status))
         }
     }
