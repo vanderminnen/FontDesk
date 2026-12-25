@@ -5,7 +5,7 @@ FontDesk is a font manager for macOS. It shows the fonts on your Mac and helps y
 ## Features
 
 - **Font library:** My Fonts, all-users fonts, macOS system fonts, Adobe Fonts, and fonts in the FontDesk Inactive Fonts folder.
-- **Font sets:** group fonts, drag fonts from the list onto a set in the sidebar to add them, activate or deactivate a set, and hold inactive fonts in the FontDesk Inactive Fonts folder.
+- **Font sets:** group fonts, drag fonts from the list onto a set in the sidebar to add them, and activate or deactivate a set. Deactivating a set turns off its fonts from My Fonts and keeps their files in the FontDesk Inactive Fonts folder. Activating the set turns them on again. macOS, all-users and Adobe fonts stay as they are.
 - **Preview pane and preview window:** try your text in each font before you install it.
 - **Font folders and servers:** add local folders and network servers, and save server logins in the macOS Keychain.
 - **Google Fonts:** browse fonts.google.com in the app and install fonts into My Fonts.
