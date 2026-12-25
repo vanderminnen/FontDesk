@@ -267,7 +267,7 @@ extension ContentView {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             } else if searchText.isEmpty, case .set = sidebarItem ?? .all {
-                Text("Add fonts to this set from any font preview.")
+                Text("Drag fonts onto this set in the sidebar, or add them from any font preview.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -520,7 +520,7 @@ extension ContentView {
                     Button {
                         openCreativeCloud()
                     } label: {
-                        Label("Open Creative Cloud", systemImage: "cloud")
+                        Label("Open in Creative Cloud", systemImage: "cloud")
                     }
                 }
                 Text("These files are in an Adobe Fonts cache folder, and Adobe's terms do not allow copying them. Activate or deactivate this font in Creative Cloud.")
@@ -678,7 +678,7 @@ extension ContentView {
                     Button {
                         openCreativeCloud()
                     } label: {
-                        Label("Open Creative Cloud", systemImage: "cloud")
+                        Label("Open in Creative Cloud", systemImage: "cloud")
                     }
                 }
                 Text("Adobe Fonts turn on and off in Creative Cloud, as your Adobe license requires. FontDesk does not change Adobe Fonts.")
