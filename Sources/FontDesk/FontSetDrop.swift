@@ -236,61 +236,30 @@ extension ContentView {
         }
     }
 
-    /// Adds the fonts to the set. A My Fonts font turns off when the set is
-    /// inactive and turns on when the set is active, so the font matches the
-    /// state of its set. Then shows one summary when something happened.
+    /// Adds the fonts to the set with FontSetMembership, then shows one
+    /// summary when something happened.
     @discardableResult
     func finishDrop(candidates: [String], errors: [String], into fontSet: FontSet) -> Bool {
-        guard let current = sets.set(fontSet.id) else { return false }
-        var added: [String] = []
-        var notAvailable: [String] = []
-        var turnedOn: [String] = []
-        var turnedOff: [String] = []
-        for name in candidates {
-            if sets.contains(current.id, family: name) { continue }
-            let family = library.families.first { $0.name == name }
-            let held = InactiveFontStore().heldFamilyNames().contains(name)
-            guard family != nil || held else {
-                notAvailable.append(name)
-                continue
-            }
-            sets.add(name, to: current.id)
-            added.append(name)
-            if !current.isActive {
-                let usedByActiveSet = sets.sets.contains { $0.id != current.id && $0.isActive && $0.families.contains(name) }
-                if !usedByActiveSet, let family, family.source == .user {
-                    let result = InactiveFontStore().hold(familyName: name, files: family.urls)
-                    if result.moved > 0 {
-                        turnedOff.append(name)
-                        library.refresh()
-                    }
-                }
-            } else if family == nil && held {
-                let result = InactiveFontStore().restore(familyName: name)
-                if result.didRestore {
-                    turnedOn.append(name)
-                    library.refresh()
-                }
-            }
-        }
+        guard sets.set(fontSet.id) != nil else { return false }
+        let result = FontSetMembership.add(candidates, to: fontSet.id, sets: sets, library: library)
         refreshInactiveFontNames()
-        guard !added.isEmpty || !notAvailable.isEmpty || !errors.isEmpty else { return true }
+        guard !result.added.isEmpty || !result.notAvailable.isEmpty || !errors.isEmpty else { return true }
         var lines: [String] = []
-        if !added.isEmpty {
-            let count = added.count == 1 ? "1 font" : "\(added.count) fonts"
-            lines.append("Added \(count): \(added.joined(separator: ", ")).")
+        if !result.added.isEmpty {
+            let count = result.added.count == 1 ? "1 font" : "\(result.added.count) fonts"
+            lines.append("Added \(count): \(result.added.joined(separator: ", ")).")
         }
-        if !turnedOff.isEmpty {
-            lines.append("Turned off because this set is inactive: \(turnedOff.joined(separator: ", ")). The files are kept in FontDesk, so you can turn them on again.")
+        if !result.turnedOff.isEmpty {
+            lines.append("Turned off because this set is inactive: \(result.turnedOff.joined(separator: ", ")). The files are kept in FontDesk, so you can turn them on again.")
         }
-        if !turnedOn.isEmpty {
-            lines.append("Turned on because this set is active: \(turnedOn.joined(separator: ", ")).")
+        if !result.turnedOn.isEmpty {
+            lines.append("Turned on because this set is active: \(result.turnedOn.joined(separator: ", ")).")
         }
-        if !notAvailable.isEmpty {
-            lines.append("Not in My Fonts, so not added: \(notAvailable.joined(separator: ", ")).")
+        if !result.notAvailable.isEmpty {
+            lines.append("Not in My Fonts, so not added: \(result.notAvailable.joined(separator: ", ")).")
         }
         lines.append(contentsOf: errors)
-        let title = added.isEmpty ? "Could Not Add Fonts" : "Added to \"\(current.name)\""
+        let title = result.added.isEmpty ? "Could Not Add Fonts" : "Added to \"\(fontSet.name)\""
         alertInfo = InfoAlert(title: title, message: lines.joined(separator: "\n"))
         return true
     }
