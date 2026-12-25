@@ -449,6 +449,27 @@ final class GoogleFontsStore: ObservableObject {
         return names
     }
 
+    /// Library family names from this Google font that FontDesk turned off and
+    /// keeps in its Inactive Fonts folder. Empty when the font is not held there.
+    func turnedOffFamilyNames(for font: GoogleFont, store: InactiveFontStore = InactiveFontStore()) -> [String] {
+        guard let record = installed.first(where: { $0.googleName == font.name }) else { return [] }
+        let held = store.heldFamilyNames()
+        return record.libraryFamilies.filter { held.contains($0) }
+    }
+
+    /// Google family names that FontDesk turned off and keeps in its Inactive
+    /// Fonts folder.
+    func turnedOffGoogleNames(store: InactiveFontStore = InactiveFontStore()) -> Set<String> {
+        guard !installed.isEmpty else { return [] }
+        let held = store.heldFamilyNames()
+        guard !held.isEmpty else { return [] }
+        var names = Set<String>()
+        for record in installed where record.libraryFamilies.contains(where: { held.contains($0) }) {
+            names.insert(record.googleName)
+        }
+        return names
+    }
+
     /// The latest message for an installed family, also after a relaunch for a
     /// partial install.
     func installNotice(for font: GoogleFont) -> String? {
