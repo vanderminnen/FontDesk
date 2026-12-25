@@ -9,59 +9,86 @@ extension ContentView {
     var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Button {
-                addFonts()
+                openWindow(id: "preview")
             } label: {
-                Label("Add Fonts", systemImage: "plus")
+                Label("Preview Window", systemImage: "macwindow.on.rectangle")
             }
-            .help("Add font files to My Fonts (⌘O)")
+            .help("Open the selected font in a separate preview window")
         }
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                chooseFontFilesToConvert()
+            Menu {
+                Button("Add Font Files…") { addFonts() }
+                Button("Convert Font File…") { chooseFontFilesToConvert() }
+                Button("Add Font Folder…") { addFolder() }
+                Button("Connect to Server…") { startServerConnect() }
+                Button("Add Server Login…") { serverLoginForm.startAdd() }
+                Button("Add Font Website…") { startAddWebsite() }
+                Button("New Font Set…") { startNewSet() }
+                Divider()
+                Button("Open Adobe Fonts") { openURL("https://fonts.adobe.com") }
+                Button("Open Creative Cloud") { openCreativeCloud() }
+                Button("Add Google Fonts…") { showGoogleFonts = true }
+                Button("Open Google Fonts") { openURL("https://fonts.google.com/") }
+                Divider()
+                Button("Refresh Fonts") { library.refresh() }
+                Button("Scan All Folders") { folders.rescanAll() }
             } label: {
-                Label("Convert Fonts", systemImage: "arrow.triangle.2.circlepath")
+                Label("Add", systemImage: "plus")
             }
-            .help("Convert font files to another format")
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                startNewSet()
-            } label: {
-                Label("New Set", systemImage: "folder.badge.plus")
-            }
-            .help("Create a font set for a design project")
+            .help("Add fonts, a server login, a font website or a font set, or open Adobe Fonts or Google Fonts")
         }
     }
 
     // MARK: - Actions
 
     func addToSet(_ family: FontFamily, setID: UUID) {
-        guard !sets.contains(setID, family: family.name) else { return }
-        sets.addFamily(family.name, to: setID)
+        sets.add(family.name, to: setID)
+        if let name = sets.set(setID)?.name {
+            alertInfo = InfoAlert(
+                title: "Added to \(name)",
+                message: "\(family.name) is now in the font set \"\(name)\"."
+            )
+        }
     }
 
     func addFonts() {
         let panel = NSOpenPanel()
-        panel.title = "Add Fonts"
-        panel.message = "Choose font files to add to My Fonts."
+        panel.title = "Add Font Files"
+        panel.message = "Choose font files you own or have a license to install."
         panel.prompt = "Add"
-        panel.allowedContentTypes = FontFileTypes.contentTypes
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        let types = ["otf", "ttf", "ttc", "otc"].compactMap { UTType(filenameExtension: $0) }
+        if !types.isEmpty { panel.allowedContentTypes = types }
+
         guard panel.runModal() == .OK else { return }
         do {
-            let added = try library.importFonts(from: panel.urls)
-            preview.selection = added.first.map { .library($0) }
+            let count = try library.addFontFiles(panel.urls)
+            alertInfo = InfoAlert(
+                title: "Fonts Added",
+                message: count == 1 ? "Added 1 font file to My Fonts." : "Added \(count) font files to My Fonts."
+            )
         } catch {
-            alertInfo = InfoAlert(title: "Could Not Add Fonts", message: error.localizedDescription)
+            alertInfo = InfoAlert(title: "Could Not Add Font", message: error.localizedDescription)
         }
     }
 
     func removeFont(_ id: String) {
+        guard let family = library.families.first(where: { $0.id == id }) else { return }
         do {
-            try library.removeUserFont(id: id)
-            sets.removeFamilyFromAll(removingFamily: id)
+            try library.removeUserFont(family)
+            sets.removeFamily(family.name)
+            let store = InactiveFontStore()
+            if store.heldFamilyNames().contains(family.name) {
+                store.discardToTrash(familyName: family.name)
+                refreshInactiveFontNames()
+            }
             if selectedFamilyID == id { selectedFamilyID = nil }
+            alertInfo = InfoAlert(
+                title: "Font Removed",
+                message: "\(family.name) was moved to the Trash and removed from all font sets."
+            )
         } catch {
             alertInfo = InfoAlert(title: "Could Not Remove Font", message: error.localizedDescription)
         }
@@ -80,87 +107,108 @@ extension ContentView {
     func commitSetEditor(_ editor: SetEditor) {
         let name = setEditorName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        if let setID = editor.setID {
-            sets.rename(setID, to: name)
+        if let id = editor.setID {
+            sets.rename(id, to: name)
         } else {
-            let id = sets.create(named: name)
-            if let family = editor.addingFamily {
-                sets.addFamily(family, to: id)
+            let created = sets.createSet(named: name)
+            if let addingFamily = editor.addingFamily {
+                sets.add(addingFamily, to: created.id)
             }
-            sidebarItem = .set(id)
+            sidebarItem = .set(created.id)
         }
     }
 
     func deleteSet(_ id: UUID) {
-        if case .set(id)? = sidebarItem { sidebarItem = .all }
         sets.delete(id)
-    }
-
-    func ensureSelectionMatchesCollection() {
-        switch sidebarItem ?? .all {
-        case .folder(let id):
-            if case .folder(let selectedFolder, _)? = preview.selection, selectedFolder == id { return }
-            let first = folders.fonts(for: id).first?.family
-            preview.selection = first.map { .folder(id, $0) }
-            preview.faceID = nil
-            return
-        case .dashboard, .website:
-            preview.selection = nil
-            preview.faceID = nil
-            return
-        default:
-            break
-        }
-        guard let id = selectedFamilyID else {
-            preview.selection = filteredFamilies.first.map { .library($0.id) }
-            preview.faceID = nil
-            return
-        }
-        if filteredFamilies.contains(where: { $0.id == id }) {
-            preview.selection = .library(id)
-        } else {
-            preview.selection = filteredFamilies.first.map { .library($0.id) }
-            preview.faceID = nil
+        if sidebarItem == .set(id) { sidebarItem = .all }
+        let restored = FontSetActivator.restoreFontsNoLongerInAnySet(sets: sets, library: library)
+        refreshInactiveFontNames()
+        if !restored.isEmpty {
+            alertInfo = InfoAlert(
+                title: "Fonts Turned On Again",
+                message: "\(restored.count == 1 ? "1 font was" : "\(restored.count) fonts were") turned on again because no font set uses \(restored.count == 1 ? "it" : "them") now: \(restored.joined(separator: ", "))."
+            )
         }
     }
 
     // MARK: - Folders
 
+    func ensureSelectionMatchesCollection() {
+        if sidebarItem == .dashboard || currentWebsite != nil {
+            return
+        }
+        if case .folder(let id)? = sidebarItem {
+            if case .folder(let currentID, let family)? = preview.selection,
+               currentID == id,
+               folders.fonts(for: id).contains(where: { $0.family == family }) {
+                return
+            }
+            if let first = folders.fonts(for: id).first {
+                preview.selection = .folder(id, first.family)
+            } else {
+                preview.selection = nil
+            }
+        } else {
+            if case .folder = preview.selection {
+                preview.selection = filteredFamilies.first.map { .library($0.id) }
+            } else if let selectedFamilyID, !filteredFamilies.contains(where: { $0.id == selectedFamilyID }) {
+                preview.selection = filteredFamilies.first.map { .library($0.id) }
+            } else if preview.selection == nil, let first = filteredFamilies.first {
+                preview.selection = .library(first.id)
+            }
+        }
+    }
+
     func addFolder() {
         let panel = NSOpenPanel()
         panel.title = "Add Font Folder"
-        panel.message = "Choose a folder with font files. It can be on this Mac, on an external drive, or on a mounted server."
-        panel.prompt = "Add Folder"
+        panel.message = "Choose a folder with fonts you own. Pick a folder on this Mac, an external drive, or a server in the Network section."
+        panel.prompt = "Scan Folder"
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        if let existing = folders.folders.first(where: { $0.path == url.path }) {
-            sidebarItem = .folder(existing.id)
-        } else {
-            let id = folders.addFolder(at: url)
-            sidebarItem = .folder(id)
+        panel.allowsMultipleSelection = true
+        panel.canCreateDirectories = false
+        guard panel.runModal() == .OK else { return }
+
+        var duplicates: [String] = []
+        for url in panel.urls {
+            if let folder = folders.addFolder(url: url) {
+                sidebarItem = .folder(folder.id)
+            } else {
+                duplicates.append(url.lastPathComponent)
+            }
+        }
+        if !duplicates.isEmpty {
+            let names = duplicates.joined(separator: ", ")
+            alertInfo = InfoAlert(
+                title: "Folder Already Added",
+                message: duplicates.count == 1
+                    ? "\(names) is already in your folder list."
+                    : "These folders are already in your folder list: \(names)."
+            )
         }
     }
 
     func removeFolder(_ folder: FontFolder) {
-        folders.remove(folder.id)
-        if case .folder(let id)? = preview.selection, id == folder.id {
+        if case .folder(let id, _)? = preview.selection, id == folder.id {
             preview.selection = nil
         }
-        if case .folder(let id)? = sidebarItem, id == folder.id {
+        folders.removeFolder(folder.id)
+        if sidebarItem == .folder(folder.id) {
             sidebarItem = .all
+            preview.selection = filteredFamilies.first.map { .library($0.id) }
         }
     }
 
     func installFolderFont(_ font: FolderFont) {
-        guard !font.isAdobeManaged else { return }
         do {
-            let added = try library.importFonts(from: font.fileURLs)
-            if let first = added.first {
-                sidebarItem = .user
-                preview.selection = .library(first)
-            }
+            let count = try library.addFontFiles(font.fileURLs)
+            alertInfo = InfoAlert(
+                title: "Font Installed",
+                message: count == 1
+                    ? "\(font.family) is now in My Fonts."
+                    : "\(font.family) is now in My Fonts (\(count) files)."
+            )
         } catch {
             alertInfo = InfoAlert(title: "Could Not Install Font", message: error.localizedDescription)
         }
@@ -177,99 +225,108 @@ extension ContentView {
         serverTask?.cancel()
         serverTask = nil
         serverWaiting = false
+        serverMessage = nil
         showServerSheet = false
     }
 
     func connectToServer() {
-        let address = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !address.isEmpty else { return }
+        guard let parsed = ServerAddress.parse(serverAddress) else {
+            serverMessage = "That address is not valid. Use a form like smb://server-name/share-name."
+            return
+        }
+        // Use a saved login for this server when there is exactly one.
+        if let saved = servers.matchingLogin(for: serverAddress) {
+            showServerSheet = false
+            serverAddress = ""
+            serverMessage = nil
+            connectSavedServer(saved)
+            return
+        }
+        let fm = FileManager.default
+        if let mounted = MountedServerCheck.existingFolder(for: parsed) {
+            finishServerConnect(folder: mounted)
+            return
+        }
+
+        let existingVolumes = Set((try? fm.contentsOfDirectory(atPath: "/Volumes")) ?? [])
         serverWaiting = true
-        serverMessage = "Connecting…"
-        serverTask = Task {
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<URL, ServerMountError> in
-                if let saved = self.servers.login(matchingAddress: address),
-                   let password = ServerKeychain.password(for: saved.id) {
-                    do {
-                        let folder = try ServerCredentials.mountWithSavedLogin(server: saved, password: password)
-                        return .success(folder)
-                    } catch {
-                        return .failure(.mountFailed(error.localizedDescription))
-                    }
+        serverMessage = "Waiting for \(parsed.displayName). Sign in to the server in the window that opened in Finder."
+        NSWorkspace.shared.open(parsed.url)
+
+        serverTask?.cancel()
+        serverTask = Task { @MainActor in
+            let started = Date()
+            let deadline = started.addingTimeInterval(120)
+            while !Task.isCancelled && Date() < deadline {
+                if fm.fileExists(atPath: parsed.folder.path) {
+                    finishServerConnect(folder: parsed.folder)
+                    return
                 }
-                do {
-                    let folder = try ServerCredentials.mountWithSystemUI(address: address)
-                    return .success(folder)
-                } catch let error as ServerMountError {
-                    return .failure(error)
-                } catch {
-                    return .failure(.mountFailed(error.localizedDescription))
+                let waited = Date().timeIntervalSince(started)
+                if let mounted = parsed.mountedFolder(existingVolumes: existingVolumes, includeSimilarNames: waited > 6) {
+                    finishServerConnect(folder: mounted)
+                    return
                 }
-            }.value
-            if Task.isCancelled { return }
-            switch result {
-            case .success(let folder):
-                finishServerConnect(folder: folder)
-            case .failure(let error):
-                serverWaiting = false
-                serverMessage = error.message
+                try? await Task.sleep(nanoseconds: 500_000_000)
             }
+            guard !Task.isCancelled else { return }
+            serverWaiting = false
+            serverMessage = "The server folder did not appear. Check the address and the sign-in, then try again. You can also click Cancel and use Add Folder… to pick the mounted folder."
         }
     }
 
     func finishServerConnect(folder: URL) {
+        serverTask?.cancel()
         serverTask = nil
         serverWaiting = false
+        serverMessage = nil
         showServerSheet = false
-        if let existing = folders.folders.first(where: { $0.path == folder.path }) {
+        serverAddress = ""
+
+        if let added = folders.addFolder(url: folder) {
+            sidebarItem = .folder(added.id)
+        } else if let existing = folders.folders.first(where: {
+            URL(fileURLWithPath: $0.path).standardizedFileURL.path == folder.standardizedFileURL.path
+        }) {
+            // The folder was added before; scan it again and show it.
             folders.rescan(existing.id)
             sidebarItem = .folder(existing.id)
         } else {
-            let id = folders.addFolder(at: folder)
-            sidebarItem = .folder(id)
+            alertInfo = InfoAlert(
+                title: "Could Not Add Folder",
+                message: "\(folder.path) is not a folder that FontDesk can open."
+            )
         }
     }
 
     func revealGoogleFont(_ familyID: String) {
-        sidebarItem = .google
-        ensureSelectionMatchesCollection()
+        showGoogleFonts = false
+        sidebarItem = .user
         preview.selection = .library(familyID)
     }
+
+    // MARK: - File location and packaging
 
     // MARK: - Active and inactive font sets
 
     func toggleSetActivation(_ fontSet: FontSet) {
-        do {
-            if fontSet.isActive {
-                try sets.deactivate(fontSet.id, library: library)
-                inactiveFontNames = InactiveFontStore().heldFamilyNames()
-                return
-            }
-            guard let result = try sets.activate(fontSet.id, library: library) else { return }
-            inactiveFontNames = InactiveFontStore().heldFamilyNames()
-            if !result.missing.isEmpty {
-                let names = result.missing.map(\.name).joined(separator: "\n")
-                alertInfo = InfoAlert(
-                    title: "Some Fonts Are Not Available",
-                    message: "This set is active, but these fonts are not in My Fonts:\n\n\(names)\n\nInstall them or remove them from the set."
-                )
-            }
-            if !result.keptForMissing.isEmpty {
-                let names = result.keptForMissing.joined(separator: "\n")
-                alertInfo = InfoAlert(
-                    title: "Some Fonts Were Kept",
-                    message: "The set is inactive, but these fonts could not be moved out of ~/Library/Fonts, so they stay on:\n\n\(names)"
-                )
-            }
-        } catch {
-            alertInfo = InfoAlert(title: "Could Not Change Font Set", message: error.localizedDescription)
+        let outcome = fontSet.isActive
+            ? FontSetActivator.deactivate(fontSet, sets: sets, library: library)
+            : FontSetActivator.activate(fontSet, sets: sets, library: library)
+        refreshInactiveFontNames()
+        if sidebarItem == .set(fontSet.id) {
+            ensureSelectionMatchesCollection()
         }
+        alertInfo = InfoAlert(
+            title: outcome.isActive ? "Font Set Active" : "Font Set Inactive",
+            message: outcome.summaryMessage
+        )
     }
 
     func removeFromSet(_ familyName: String, setID: UUID) {
-        sets.removeFamily(familyName, from: setID)
-        if sets.set(setID)?.families.isEmpty ?? false {
-            // The set still exists, now empty. Nothing else to do.
-        }
+        sets.remove(familyName, from: setID)
+        _ = FontSetActivator.fontRemovedFromSet(named: familyName, sets: sets, library: library)
+        refreshInactiveFontNames()
     }
 
     func refreshInactiveFontNames() {
@@ -278,23 +335,24 @@ extension ContentView {
 
     var emptyListTitle: String {
         if !searchText.isEmpty { return "No Results" }
-        if case .adobe = sidebarItem ?? .all { return "No Adobe Fonts" }
-        if case .google = sidebarItem ?? .all { return "No Google Fonts" }
-        if case .activeFonts = sidebarItem ?? .all { return "No Active Fonts" }
-        if case .set = sidebarItem ?? .all { return "This Font Set Is Empty" }
-        return "No Fonts"
+        return (sidebarItem ?? .all) == .activeFonts ? "No Active Fonts" : "No Fonts"
     }
 
+    /// Fonts in the current set that are turned off and kept by FontDesk.
     var inactiveNamesInCurrentSet: [String] {
-        guard let currentSet, !currentSet.isActive, searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        let installed = Set(library.families.map(\.name))
-        let known = installed.union(InactiveFont(names: inactiveFontNames).names)
-        return currentSet.families.filter { !installed.contains($0) && known.contains($0) }.sorted()
+        guard let currentSet else { return [] }
+        let available = Set(library.families.map(\.name))
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        return currentSet.families.filter { name in
+            !available.contains(name)
+                && inactiveFontNames.contains(name)
+                && (query.isEmpty || name.localizedCaseInsensitiveContains(query))
+        }
     }
 
     func setCountText(_ fontSet: FontSet) -> String {
         let count = fontSet.families.count
-        return count == 1 ? "1 font" : "\(count) fonts"
+        return count == 1 ? "1 font in this set" : "\(count) fonts in this set"
     }
 
     func revealInFinder(_ urls: [URL]) {
@@ -304,132 +362,183 @@ extension ContentView {
 
     func copyPaths(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(urls.map(\.path).joined(separator: "\n"), forType: .string)
+        let text = urls.map(\.path).joined(separator: "\n")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
-    // MARK: - File location and packaging
-
     func packageFontSet(_ fontSet: FontSet) {
+        let inactiveFiles = InactiveFontStore().fileURLsByFamily()
+        let copyableNames = fontSet.families.filter { name in
+            if let family = library.families.first(where: { $0.name == name }) {
+                return !FontSetPackager.copyableFileURLs(for: family).isEmpty
+            }
+            return !(inactiveFiles[name] ?? []).isEmpty
+        }
+        let skippedNames = fontSet.families.filter { !copyableNames.contains($0) }
+
+        // Tell the user first what will be copied and what will not.
+        if copyableNames.isEmpty {
+            let notice = NSAlert()
+            notice.messageText = "No Font Files Can Be Copied"
+            notice.informativeText = fontSet.families.isEmpty
+                ? "This font set has no fonts yet. FontDesk can still save the Font List.txt file to a folder."
+                : "Fonts from Adobe Creative Cloud, macOS and other apps are not copied. FontDesk can still save Font List.txt with the list of fonts and the reasons they are not copied."
+            notice.addButton(withTitle: "Save List Only…")
+            notice.addButton(withTitle: "Cancel")
+            guard notice.runModal() == .alertFirstButtonReturn else { return }
+        } else if !skippedNames.isEmpty {
+            let notice = NSAlert()
+            notice.messageText = "Some Fonts Will Not Be Copied"
+            let copyText = copyableNames.count == 1 ? "1 font" : "\(copyableNames.count) fonts"
+            let skipText = skippedNames.count == 1 ? "1 font" : "\(skippedNames.count) fonts"
+            notice.informativeText = "FontDesk will copy the files for \(copyText) from My Fonts and FontDesk's Inactive Fonts folder. \(skipText) will be listed in Font List.txt but not copied: \(skippedNames.joined(separator: ", ")). Fonts from Adobe Creative Cloud, macOS and other apps are not copied."
+            notice.addButton(withTitle: "Choose Folder…")
+            notice.addButton(withTitle: "Cancel")
+            guard notice.runModal() == .alertFirstButtonReturn else { return }
+        }
+
         let panel = NSOpenPanel()
         panel.title = "Package Font Set"
-        panel.message = "Choose a folder for the packaged copy of \"\(fontSet.name)\". FontDesk copies each font file into a new folder there, with a license report. Your installed fonts are not changed."
-        panel.prompt = "Package Here"
-        panel.canChooseDirectories = true
+        panel.message = "Choose where to save the folder for “\(fontSet.name)”. FontDesk makes a new folder there with the font files it can copy and a Font List.txt file."
+        panel.prompt = "Save Here"
         panel.canChooseFiles = false
+        panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let destination = panel.url else { return }
-        do {
-            let package = try FontSetPackager.package(set: fontSet, library: library, into: destination)
-            let count = package.copiedFonts == 1 ? "1 font" : "\(package.copiedFonts) fonts"
-            var message = "\(count) copied to:\n\(package.folder.path)\n\nRead License Report.txt before you share or use these fonts."
-            if !package.skippedFonts.isEmpty {
-                message += "\n\nNot copied:\n" + package.skippedFonts.joined(separator: "\n")
+
+        Task { @MainActor in
+            do {
+                let result = try await FontSetPackager.package(
+                    setName: fontSet.name,
+                    familyNames: fontSet.families,
+                    library: library,
+                    googleName: { familyID in google.googleName(forLibraryFamily: familyID, in: library) },
+                    into: destination
+                )
+                alertInfo = InfoAlert(
+                    title: "Font Set Packaged",
+                    message: result.summaryMessage,
+                    revealURL: result.folderURL
+                )
+            } catch {
+                alertInfo = InfoAlert(title: "Could Not Package Font Set", message: error.localizedDescription)
             }
-            alertInfo = InfoAlert(title: "Font Set Packaged", message: message, revealURL: package.folder)
-        } catch {
-            alertInfo = InfoAlert(title: "Could Not Package Font Set", message: error.localizedDescription)
         }
     }
 
     // MARK: - Font conversion
 
     func startConvert(family: FontFamily) {
-        guard family.source == .user else { return }
-        let files = Array(Set(family.urls)).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        guard !files.isEmpty else { return }
-        convertRequest = FontConversionRequest(title: family.name, files: files)
+        let files = FontSetPackager.copyableFileURLs(for: family)
+        guard !files.isEmpty else {
+            alertInfo = InfoAlert(title: "No Font Files to Convert", message: "FontDesk did not find this font's files in My Fonts.")
+            return
+        }
+        convertRequest = FontConversionRequest(familyName: family.name, files: files, origin: "From My Fonts")
     }
 
     func startConvert(folderFont: FolderFont) {
         guard !folderFont.isAdobeManaged else { return }
-        let files = Array(Set(folderFont.fileURLs)).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        let files = folderFont.fileURLs
         guard !files.isEmpty else { return }
-        convertRequest = FontConversionRequest(title: folderFont.family, files: files)
+        convertRequest = FontConversionRequest(familyName: folderFont.family, files: files, origin: "From a folder")
     }
 
     func startConvertInactiveFont(named name: String) {
-        let urls = InactiveFont(names: inactiveFontNames).heldURLs(for: name)
-        guard !urls.isEmpty else {
-            alertInfo = InfoAlert(
-                title: "Font Files Not Found",
-                message: "FontDesk could not find the inactive files for \"\(name)\" in its Application Support folder."
-            )
+        let files = InactiveFontStore().fileURLsByFamily()[name] ?? []
+        guard !files.isEmpty else {
+            alertInfo = InfoAlert(title: "No Font Files to Convert", message: "FontDesk did not find the saved files for \(name).")
             return
         }
-        convertRequest = FontConversionRequest(title: name, files: urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending })
+        convertRequest = FontConversionRequest(familyName: name, files: files, origin: "From FontDesk's Inactive Fonts folder")
     }
 
+    /// Converts every font in a set to one format. All converted files go
+    /// into one new folder. Fonts in My Fonts and in the Inactive Fonts folder
+    /// are converted; other fonts in the set are skipped with a reason.
     func startConvert(fontSet: FontSet) {
-        var urls: [URL] = []
-        for familyName in fontSet.families {
-            if let family = library.families.first(where: { $0.name == familyName && $0.source == .user }) {
-                urls.append(contentsOf: family.urls)
-            }
-        }
-        if !fontSet.isActive {
-            urls.append(contentsOf: InactiveFontStore().heldURLs(in: fontSet))
-        }
-        let unique = Array(Set(urls)).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        guard !unique.isEmpty else {
-            alertInfo = InfoAlert(
-                title: "No Fonts to Convert",
-                message: "FontDesk found no font files for the fonts in \"\(fontSet.name)\". Install the fonts into My Fonts first."
-            )
+        let plan = FontSetConversionPlanner.plan(
+            familyNames: fontSet.families,
+            families: library.families,
+            inactiveFiles: InactiveFontStore().fileURLsByFamily()
+        )
+        guard !plan.files.isEmpty else {
+            alertInfo = InfoAlert(title: "No Fonts Can Be Converted", message: plan.noFilesMessage)
             return
         }
-        convertRequest = FontConversionRequest(title: fontSet.name, files: unique)
+        convertRequest = FontConversionRequest(
+            familyName: fontSet.name,
+            files: plan.files,
+            origin: "From font set “\(fontSet.name)”",
+            sourceDescription: plan.sourceSummary,
+            skippedNote: plan.skippedNote,
+            isFontSet: true,
+            preferredBaseNames: plan.preferredBaseNames
+        )
     }
 
     func chooseFontFilesToConvert() {
         let panel = NSOpenPanel()
-        panel.title = "Convert Fonts"
-        panel.message = "Choose font files to convert. FontDesk saves a copy in the format you choose. The original files are not changed."
-        panel.prompt = "Convert"
-        panel.allowedContentTypes = FontFileTypes.contentTypes
-        panel.allowsMultipleSelection = true
+        panel.title = "Convert Font File"
+        panel.message = "Choose one or more font files you own. FontDesk saves a copy in the format you choose. The original files stay as they are."
+        panel.prompt = "Convert…"
+        panel.canChooseFiles = true
         panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        let types = ["ttf", "otf", "ttc", "otc", "woff", "woff2", "pfb", "pfa"].compactMap { UTType(filenameExtension: $0) }
+        if !types.isEmpty { panel.allowedContentTypes = types }
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        let files = panel.urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        convertRequest = FontConversionRequest(title: files.count == 1 ? files[0].lastPathComponent : "\(files.count) Font Files", files: files)
+        let urls = panel.urls
+        let familyName = urls.count == 1 ? urls[0].deletingPathExtension().lastPathComponent : "Converted Fonts"
+        convertRequest = FontConversionRequest(familyName: familyName, files: urls, origin: "From a font file")
     }
 
     // MARK: - Saved servers
 
     func removeServerLogin(_ id: UUID) {
-        serverLoginForm.clearPassword()
         servers.remove(id)
     }
 
     func connectSavedServer(_ server: SavedServer) {
         guard connectingServerID == nil else { return }
+        guard let parsed = ServerAddress.parse(server.address) else {
+            alertInfo = InfoAlert(title: "Could Not Connect", message: SavedServerError.badAddress.localizedDescription)
+            return
+        }
+        let fm = FileManager.default
+        if let mounted = MountedServerCheck.existingFolder(for: parsed) {
+            finishServerConnect(folder: mounted)
+            return
+        }
+        let password: String
+        do {
+            password = try servers.passwordForConnect(server.id)
+        } catch {
+            alertInfo = InfoAlert(title: "Could Not Connect", message: error.localizedDescription)
+            return
+        }
         connectingServerID = server.id
-        Task {
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<URL, ServerMountError> in
-                guard let password = ServerKeychain.password(for: server.id) else {
-                    return .failure(.mountFailed("FontDesk could not find the saved password in your Keychain."))
-                }
-                do {
-                    let folder = try ServerCredentials.mountWithSavedLogin(server: server, password: password)
-                    return .success(folder)
-                } catch {
-                    return .failure(.mountFailed(error.localizedDescription))
-                }
-            }.value
+        Task { @MainActor in
+            let result = await ServerMounter.mount(address: server.address, username: server.username, password: password)
             connectingServerID = nil
             switch result {
-            case .success(let folder):
-                if let existing = folders.folders.first(where: { $0.path == folder.path }) {
-                    folders.rescan(existing.id)
-                    sidebarItem = .folder(existing.id)
+            case .success(let mountPoint):
+                var folder = mountPoint
+                for part in parsed.subpath {
+                    folder.appendPathComponent(part, isDirectory: true)
+                }
+                if fm.fileExists(atPath: folder.path) {
+                    finishServerConnect(folder: folder)
                 } else {
-                    let id = folders.addFolder(at: folder)
-                    sidebarItem = .folder(id)
+                    alertInfo = InfoAlert(
+                        title: "Folder Not Found on Server",
+                        message: "\(server.displayName) connected, but the folder \(folder.path) was not found. Check the server address, for example smb://server-name/share-name."
+                    )
                 }
             case .failure(let error):
-                alertInfo = InfoAlert(title: "Could Not Connect to Server", message: error.message)
+                alertInfo = InfoAlert(title: "Could Not Connect", message: error.localizedDescription)
             }
         }
     }
@@ -437,87 +546,90 @@ extension ContentView {
     // MARK: - Font websites
 
     func openWebsite(_ website: FontWebsite) {
-        guard let url = website.url else {
-            alertInfo = InfoAlert(title: "Invalid Website Address", message: "The website address is not valid: \(website.address)")
-            return
+        if let url = website.openURL {
+            NSWorkspace.shared.open(url)
         }
-        NSWorkspace.shared.open(url)
     }
 
     func searchWebsite(_ website: FontWebsite) {
-        searchWebsiteFor(website, query: websiteQuery)
+        if let url = website.searchURL(for: websiteQuery) {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func searchWebsiteFor(_ website: FontWebsite, query: String) {
-        guard let url = website.searchURL(query: query) else { return }
-        NSWorkspace.shared.open(url)
+        if let url = website.searchURL(for: query) {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func startAddWebsite() {
+        websiteError = nil
         websiteName = ""
         websiteAddress = ""
         websiteSearchAddress = ""
-        websiteError = nil
         websiteEditor = WebsiteEditor(websiteID: nil)
     }
 
     func startEditWebsite(_ website: FontWebsite) {
+        websiteError = nil
         websiteName = website.name
         websiteAddress = website.address
-        websiteSearchAddress = website.searchAddress
-        websiteError = nil
+        websiteSearchAddress = website.searchTemplate ?? ""
         websiteEditor = WebsiteEditor(websiteID: website.id)
     }
 
     func commitWebsiteEditor(_ editor: WebsiteEditor) {
-        let name = websiteName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let address = websiteAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        let search = websiteSearchAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let id = editor.websiteID {
-            switch websites.update(id, name: name, address: address, searchAddress: search) {
-            case .success:
-                websiteError = nil
-                websiteEditor = nil
-            case .failure(let error):
-                websiteError = error.message
+        do {
+            let saved: FontWebsite
+            if let id = editor.websiteID {
+                saved = try websites.update(id: id, name: websiteName, address: websiteAddress, searchAddress: websiteSearchAddress)
+            } else {
+                saved = try websites.add(name: websiteName, address: websiteAddress, searchAddress: websiteSearchAddress)
             }
-        } else {
-            switch websites.add(name: name, address: address, searchAddress: search) {
-            case .success(let site):
-                websiteError = nil
-                websiteEditor = nil
-                sidebarItem = .website(site.id)
-            case .failure(let error):
-                websiteError = error.message
-            }
+            websiteError = nil
+            websiteEditor = nil
+            sidebarItem = .website(saved.id)
+        } catch {
+            websiteError = error.localizedDescription
         }
     }
 
     func removeWebsite(_ id: UUID) {
         websites.remove(id)
-        if case .website(let current)? = sidebarItem, current == id {
-            sidebarItem = .all
+        if sidebarItem == .website(id) {
+            sidebarItem = .dashboard
         }
     }
 
     func openURL(_ string: String) {
-        guard let url = URL(string: string) else { return }
-        NSWorkspace.shared.open(url)
+        if let url = URL(string: string) {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func openAdobeFonts(for familyName: String) {
         var components = URLComponents(string: "https://fonts.adobe.com/search")
         components?.queryItems = [URLQueryItem(name: "q", value: familyName)]
-        guard let url = components?.url else {
-            openURL("https://fonts.adobe.com")
-            return
+        if let url = components?.url {
+            NSWorkspace.shared.open(url)
         }
-        NSWorkspace.shared.open(url)
     }
 
     func openCreativeCloud() {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.adobe.creativecloud") {
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
+        let fm = FileManager.default
+        let candidates = [
+            "/Applications/Adobe Creative Cloud/Adobe Creative Cloud/Adobe Creative Cloud.app",
+            "/Applications/Adobe Creative Cloud/Adobe Creative Cloud.app",
+            "/Applications/Adobe Creative Cloud/Adobe Creative Cloud"
+        ]
+        for path in candidates where fm.fileExists(atPath: path) {
+            let url = URL(fileURLWithPath: path)
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.adobe.acc.AdobeCreativeCloud") {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             return
         }
         openURL("https://creativecloud.adobe.com")
