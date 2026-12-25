@@ -1,2 +1,66 @@
 # FontDesk
-A local font manager for macOS: library, font sets, previews, Google Fonts, packaging, and batch conversion.
+
+FontDesk is a font manager for macOS. It shows the fonts on your Mac and helps you organize, preview, activate, and convert them. FontDesk runs on your Mac. It has no account and no cloud service.
+
+## Features
+
+- **Font library:** My Fonts, all-users fonts, macOS system fonts, Adobe Fonts, and fonts in the FontDesk Inactive Fonts folder.
+- **Font sets:** group fonts, activate or deactivate a set, and hold inactive fonts in the FontDesk Inactive Fonts folder.
+- **Preview pane and preview window:** try your text in each font before you install it.
+- **Font folders and servers:** add local folders and network servers, and save server logins in the macOS Keychain.
+- **Google Fonts:** browse fonts.google.com in the app and install fonts into My Fonts.
+- **Font packaging:** copy a font set into one folder and zip it.
+- **Font conversion:** convert one font, many fonts, or a whole font set with FontForge. Output formats: TTF, OTF, WOFF, WOFF2, Type 1 (PFB, PFM, AFM), PFB, PFA, PFM, AFM, and SVG.
+
+## Requirements
+
+- macOS 14 or later
+- Intel Mac, or Apple silicon Mac with Rosetta 2
+
+## Install
+
+1. Open the [Releases page](https://github.com/vanderminnen/FontDesk/releases).
+2. Download `FontDesk-1.0.dmg`.
+3. Open the disk image.
+4. Drag FontDesk into the Applications folder.
+5. Open FontDesk.
+
+FontDesk is not notarized by Apple. If macOS blocks FontDesk:
+
+1. Open System Settings > Privacy & Security.
+2. Click "Open Anyway".
+3. Click "Open Anyway" again and type your password if asked.
+
+## Build from source
+
+You need macOS 14 or later and the Swift command-line tools.
+
+```bash
+bash scripts/build-dmg.sh
+```
+
+This script downloads FontForge 2025-10-09 into `Resources/FontForge.app`, builds `FontDesk.app`, and writes `FontDesk-1.0.dmg` in the project folder.
+
+```bash
+bash scripts/build-app.sh
+```
+
+This script builds only `FontDesk.app`. It downloads FontForge first when `Resources/FontForge.app` is missing.
+
+The app icon (`Resources/AppIcon.icns`) is optional. The build uses it when the file is there.
+
+## Files
+
+- `Sources/FontDesk/`: Swift source code.
+- `Resources/`: app information and FontForge license texts.
+- `scripts/`: build scripts.
+
+## Font conversion and FontForge
+
+FontDesk uses FontForge 20251009 for font conversion. FontForge is free software under the GNU General Public License, version 3 or later. FontForge is Copyright (c) 2000-2025 by its contributors. See https://github.com/fontforge/fontforge for the source code. The app includes the license text in `FontDesk.app/Contents/Resources/FontForge-COPYING.txt`.
+
+FontDesk converts only fonts that you own or may use: fonts in My Fonts (`~/Library/Fonts`), fonts in the FontDesk Inactive Fonts folder, fonts in folders you add, and files you pick. It does not convert macOS system fonts, all-users fonts, or Adobe Fonts.
+
+## Build scripts and FontForge
+
+`scripts/fetch-fontforge.sh` downloads the official FontForge 2025-10-09 disk image from the FontForge GitHub releases and checks its SHA-256 sum. The FontForge app is not stored in this repository.
