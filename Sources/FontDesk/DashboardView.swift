@@ -22,6 +22,7 @@ struct DashboardQuickActions: View {
     let onConnectServer: () -> Void
     let onAddServerLogin: () -> Void
     let onAddGoogleFonts: () -> Void
+    let onFindFontFromImage: () -> Void
     let onAddWebsite: () -> Void
     let onNewSet: () -> Void
 
@@ -40,6 +41,7 @@ struct DashboardQuickActions: View {
                     actionButton("Connect to Server…", systemImage: "network", help: "Connect to a folder on a file server", action: onConnectServer)
                     actionButton("Add Server Login…", systemImage: "key", help: "Save a server address, user name and password for one-click connect", action: onAddServerLogin)
                     actionButton("Add Google Fonts…", systemImage: "globe", help: "Browse and install free Google Fonts", action: onAddGoogleFonts)
+                    actionButton("Find Font from Image…", systemImage: "text.viewfinder", help: "Upload a picture of text and find a font that looks like it", action: onFindFontFromImage)
                     actionButton("Add Website…", systemImage: "safari", help: "Add a font website as a source", action: onAddWebsite)
                     actionButton("New Font Set…", systemImage: "folder", help: "Create a font set for a project", action: onNewSet)
                 }
@@ -107,10 +109,10 @@ struct DashboardView: View {
     let onConvertSet: (FontSet) -> Void
     let onPackageSet: (FontSet) -> Void
     let onToggleSet: (FontSet) -> Void
-    let onOpenAdobeSignIn: () -> Void
-    let onOpenAdobeFonts: () -> Void
+    let onShowAdobeFonts: (URL) -> Void
     let onOpenCreativeCloud: () -> Void
     let onOpenGoogleFonts: () -> Void
+    let onFindFontFromImage: () -> Void
 
     @State private var adobeSearchText = ""
 
@@ -122,6 +124,7 @@ struct DashboardView: View {
                 serversCard
                 adobeCard
                 googleCard
+                fontFinderCard
                 websitesCard
                 foldersCard
                 setsCard
@@ -164,7 +167,7 @@ struct DashboardView: View {
         dashboardCard("Adobe Creative Cloud", icon: "cloud.fill") {
             Text(ServiceStatusText.adobe(count: library.adobeCount))
                 .font(.callout)
-            cardNote("Sign In to Adobe opens Adobe's official sign-in page in your browser. FontDesk never asks for your Adobe password. Active Adobe fonts show up here so you can preview them with your own text. To preview a font before you activate it, search Adobe Fonts and open the font on fonts.adobe.com.")
+            cardNote("Add Adobe Fonts in FontDesk: sign in with your Adobe ID once in the pop-up. FontDesk keeps that session for next time. Then choose Add family on a font. The Creative Cloud desktop app installs it on this Mac. FontDesk never asks for your Adobe password. Active Adobe fonts show up here so you can preview them with your own text.")
             actionRow { adobeButtons }
             HStack(spacing: 8) {
                 TextField("Find a font on Adobe Fonts", text: $adobeSearchText)
@@ -172,16 +175,15 @@ struct DashboardView: View {
                     .onSubmit { searchAdobeFonts() }
                 Button("Search") { searchAdobeFonts() }
                     .disabled(adobeSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .help("Open Adobe Fonts search results in your browser")
+                    .help("Search Adobe Fonts in FontDesk")
             }
-            cardNote("Search opens the Adobe Fonts results for that name in your browser.", small: true)
+            cardNote("Search opens the Adobe Fonts results in FontDesk. Choose Add family on a font to install it.", small: true)
         }
     }
 
     @ViewBuilder
     private var adobeButtons: some View {
-        Button { onOpenAdobeSignIn() } label: { Label("Sign In to Adobe", systemImage: "person.crop.circle") }
-        Button { onOpenAdobeFonts() } label: { Label("Open Adobe Fonts", systemImage: "safari") }
+        Button { onShowAdobeFonts(AdobeFontsService.homeURL) } label: { Label("Add Adobe Fonts…", systemImage: "plus.circle") }
         Button { onOpenCreativeCloud() } label: { Label("Open Creative Cloud", systemImage: "cloud") }
     }
 
@@ -198,6 +200,13 @@ struct DashboardView: View {
     private var googleButtons: some View {
         Button { showGoogleFonts = true } label: { Label("Add Google Fonts…", systemImage: "plus.circle") }
         Button { onOpenGoogleFonts() } label: { Label("Open Google Fonts", systemImage: "safari") }
+    }
+
+    private var fontFinderCard: some View {
+        dashboardCard("Find Font from Image", icon: "text.viewfinder") {
+            cardNote("Have a picture of text? Upload it in FontDesk. FontDesk sends it to WhatFontIs.com and lists fonts that look like it. A match shows if it is on this Mac, and you can look for its name in Google Fonts or Adobe Fonts.")
+            Button { onFindFontFromImage() } label: { Label("Find Font from Image…", systemImage: "magnifyingglass") }
+        }
     }
 
     private var websitesCard: some View {
@@ -425,11 +434,7 @@ struct DashboardView: View {
 
     private func searchAdobeFonts() {
         let query = adobeSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
-        var components = URLComponents(string: "https://fonts.adobe.com/search")
-        components?.queryItems = [URLQueryItem(name: "q", value: query)]
-        if let url = components?.url {
-            NSWorkspace.shared.open(url)
-        }
+        guard !query.isEmpty, let url = AdobeFontsService.searchURL(for: query) else { return }
+        onShowAdobeFonts(url)
     }
 }

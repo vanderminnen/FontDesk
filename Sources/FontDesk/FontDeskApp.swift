@@ -78,7 +78,7 @@ struct FontDeskApp: App {
                         .applicationName: "FontDesk",
                         .applicationVersion: "1.0",
                         .credits: NSAttributedString(
-                            string: "A local font dashboard for macOS.\nAdobe Fonts are activated and deactivated in Creative Cloud.\nGoogle Fonts are downloaded from fonts.google.com into My Fonts.\nFont conversion uses FontForge (GPL license).\nFont websites open in your browser.\nServer passwords are stored in your Mac's Keychain.",
+                            string: "A local font dashboard for macOS.\nAdobe Fonts are added at fonts.adobe.com in a FontDesk pop-up window and installed by Creative Cloud.\nGoogle Fonts are downloaded from fonts.google.com into My Fonts.\nFind Font from Image uses WhatFontIs.com and needs a free WhatFontIs API key.\nFont conversion uses FontForge (GPL license).\nFont websites open in your browser.\nServer passwords are stored in your Mac's Keychain.",
                             attributes: [.font: NSFont.systemFont(ofSize: 11)]
                         )
                     ])
