@@ -14,6 +14,7 @@ extension ContentView {
                 onConnectServer: startServerConnect,
                 onAddServerLogin: { serverLoginForm.startAdd() },
                 onAddGoogleFonts: { showGoogleFonts = true },
+                onFindFontFromImage: { showFindFont = true },
                 onAddWebsite: startAddWebsite,
                 onNewSet: { startNewSet() }
             )
@@ -202,7 +203,7 @@ extension ContentView {
     @ViewBuilder
     func folderRowMenu(_ font: FolderFont) -> some View {
         if font.isAdobeManaged {
-            Button("Open in Adobe Fonts") { openAdobeFonts(for: font.family) }
+            Button("Find in Adobe Fonts…") { openAdobeFonts(for: font.family) }
         } else if isFolderFontInstalled(font) {
             Button("Installed in My Fonts") {}.disabled(true)
             Button("Convert Font…") { startConvert(folderFont: font) }
@@ -248,11 +249,11 @@ extension ContentView {
             Text(emptyListTitle)
                 .font(.headline)
             if searchText.isEmpty, (sidebarItem ?? .all) == .adobe {
-                Text("Fonts you activate in Creative Cloud will show here.")
+                Text("Fonts you add at fonts.adobe.com in FontDesk show here after Creative Cloud installs them.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button("Open Adobe Fonts") { openURL("https://fonts.adobe.com") }
+                Button("Add Adobe Fonts…") { presentAdobeFonts(at: AdobeFontsService.homeURL) }
                     .controlSize(.small)
             } else if searchText.isEmpty, (sidebarItem ?? .all) == .google {
                 Text("Install fonts from Google Fonts to see them here.")
@@ -301,7 +302,7 @@ extension ContentView {
         Divider()
         switch family.source {
         case .adobe:
-            Button("Open in Adobe Fonts") { openAdobeFonts(for: family.name) }
+            Button("Find in Adobe Fonts…") { openAdobeFonts(for: family.name) }
         case .user:
             Button("Convert Font…") { startConvert(family: family) }
             Button("Remove from My Fonts…", role: .destructive) { confirm = .removeFont(family.id) }
@@ -356,10 +357,10 @@ extension ContentView {
             onConvertSet: { startConvert(fontSet: $0) },
             onPackageSet: { packageFontSet($0) },
             onToggleSet: { toggleSetActivation($0) },
-            onOpenAdobeSignIn: { openURL("https://account.adobe.com/") },
-            onOpenAdobeFonts: { openURL("https://fonts.adobe.com") },
+            onShowAdobeFonts: { url in presentAdobeFonts(at: url) },
             onOpenCreativeCloud: openCreativeCloud,
-            onOpenGoogleFonts: { openURL("https://fonts.google.com/") }
+            onOpenGoogleFonts: { openURL("https://fonts.google.com/") },
+            onFindFontFromImage: { showFindFont = true }
         )
     }
 
@@ -515,7 +516,7 @@ extension ContentView {
                     Button {
                         openAdobeFonts(for: font.family)
                     } label: {
-                        Label("Open in Adobe Fonts", systemImage: "safari")
+                        Label("Find in Adobe Fonts…", systemImage: "magnifyingglass")
                     }
                     Button {
                         openCreativeCloud()
@@ -523,7 +524,7 @@ extension ContentView {
                         Label("Open in Creative Cloud", systemImage: "cloud")
                     }
                 }
-                Text("These files are in an Adobe Fonts cache folder, and Adobe's terms do not allow copying them. Activate or deactivate this font in Creative Cloud.")
+                Text("These files are in an Adobe Fonts cache folder, and Adobe's terms do not allow copying them. Add or remove this font at fonts.adobe.com in FontDesk or in Creative Cloud.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -673,7 +674,7 @@ extension ContentView {
                     Button {
                         openAdobeFonts(for: family.name)
                     } label: {
-                        Label("Open in Adobe Fonts", systemImage: "safari")
+                        Label("Find in Adobe Fonts…", systemImage: "magnifyingglass")
                     }
                     Button {
                         openCreativeCloud()
@@ -681,7 +682,7 @@ extension ContentView {
                         Label("Open in Creative Cloud", systemImage: "cloud")
                     }
                 }
-                Text("Adobe Fonts turn on and off in Creative Cloud, as your Adobe license requires. FontDesk does not change Adobe Fonts.")
+                Text("Creative Cloud turns Adobe Fonts on and off, as your Adobe license requires. Add or remove fonts at fonts.adobe.com in FontDesk.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
