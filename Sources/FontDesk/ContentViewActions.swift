@@ -25,17 +25,18 @@ extension ContentView {
                 Button("Add Font Website…") { startAddWebsite() }
                 Button("New Font Set…") { startNewSet() }
                 Divider()
-                Button("Open Adobe Fonts") { openURL("https://fonts.adobe.com") }
+                Button("Add Adobe Fonts…") { presentAdobeFonts(at: AdobeFontsService.homeURL) }
                 Button("Open Creative Cloud") { openCreativeCloud() }
                 Button("Add Google Fonts…") { showGoogleFonts = true }
                 Button("Open Google Fonts") { openURL("https://fonts.google.com/") }
+                Button("Find Font from Image…") { showFindFont = true }
                 Divider()
                 Button("Refresh Fonts") { library.refresh() }
                 Button("Scan All Folders") { folders.rescanAll() }
             } label: {
                 Label("Add", systemImage: "plus")
             }
-            .help("Add fonts, a server login, a font website or a font set, or open Adobe Fonts or Google Fonts")
+            .help("Add fonts, a server login, a font website or a font set, or add Adobe or Google fonts")
         }
     }
 
@@ -302,6 +303,20 @@ extension ContentView {
     func revealGoogleFont(_ familyID: String) {
         showGoogleFonts = false
         sidebarItem = .user
+        preview.selection = .library(familyID)
+    }
+
+    /// Opens a font that Find Font from Image found on this Mac.
+    func revealIdentifiedFamily(_ familyID: String) {
+        guard let family = library.families.first(where: { $0.id == familyID }) else { return }
+        switch family.source {
+        case .user:
+            sidebarItem = .user
+        case .adobe:
+            sidebarItem = .adobe
+        case .system, .library:
+            sidebarItem = .system
+        }
         preview.selection = .library(familyID)
     }
 
@@ -608,27 +623,17 @@ extension ContentView {
         }
     }
 
+    func presentAdobeFonts(at url: URL) {
+        adobeFontsURL = url
+        showAdobeFonts = true
+    }
+
     func openAdobeFonts(for familyName: String) {
-        var components = URLComponents(string: "https://fonts.adobe.com/search")
-        components?.queryItems = [URLQueryItem(name: "q", value: familyName)]
-        if let url = components?.url {
-            NSWorkspace.shared.open(url)
-        }
+        presentAdobeFonts(at: AdobeFontsService.searchURL(for: familyName) ?? AdobeFontsService.homeURL)
     }
 
     func openCreativeCloud() {
-        let fm = FileManager.default
-        let candidates = [
-            "/Applications/Adobe Creative Cloud/Adobe Creative Cloud/Adobe Creative Cloud.app",
-            "/Applications/Adobe Creative Cloud/Adobe Creative Cloud.app",
-            "/Applications/Adobe Creative Cloud/Adobe Creative Cloud"
-        ]
-        for path in candidates where fm.fileExists(atPath: path) {
-            let url = URL(fileURLWithPath: path)
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-            return
-        }
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.adobe.acc.AdobeCreativeCloud") {
+        if let url = AdobeFontsService.creativeCloudAppURL {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             return
         }
