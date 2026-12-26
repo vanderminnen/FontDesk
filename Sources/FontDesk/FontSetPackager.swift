@@ -36,6 +36,7 @@ struct FontSetPackageResult {
     let manifestURL: URL
     let copiedFiles: [String]
     let notCopiedFamilies: [String]
+    let creativeCloudFamilies: [String]
     let failedFiles: Int
 
     var summaryMessage: String {
@@ -51,6 +52,11 @@ struct FontSetPackageResult {
             lines.append("1 file could not be copied. The package is not complete.")
         } else if failedFiles > 1 {
             lines.append("\(failedFiles) files could not be copied. The package is not complete.")
+        }
+        if creativeCloudFamilies.count == 1 {
+            lines.append("1 font needs Creative Cloud activation with a valid paid Adobe account: \(creativeCloudFamilies.joined(separator: ", ")).")
+        } else if creativeCloudFamilies.count > 1 {
+            lines.append("\(creativeCloudFamilies.count) fonts need Creative Cloud activation with a valid paid Adobe account: \(creativeCloudFamilies.joined(separator: ", ")).")
         }
         if !notCopiedFamilies.isEmpty {
             lines.append("Not copied: \(notCopiedFamilies.joined(separator: ", ")). Font List.txt in the folder gives the reason.")
@@ -162,10 +168,11 @@ enum FontSetPackager {
         let familiesByName = Dictionary(uniqueKeysWithValues: families.map { ($0.name, $0) })
         var copiedFiles: [String] = []
         var copiedLines: [String] = []
+        var adobeLines: [String] = []
         var skippedLines: [String] = []
         var notCopied: [String] = []
+        var adobeFamilies: [String] = []
         var failedFiles = 0
-        var copiedInactive = false
 
         for name in familyNames {
             if familiesByName[name] == nil, let stored = inactiveFiles[name], !stored.isEmpty {
@@ -191,7 +198,6 @@ enum FontSetPackager {
                     notCopied.append(name)
                     skippedLines.append("- \(name): inactive in FontDesk, and its saved font files could not be copied.")
                 } else {
-                    copiedInactive = true
                     var line = "- \(name) (inactive in FontDesk): \(copiedForFamily.joined(separator: ", "))"
                     if failedCount > 0 {
                         line += " (\(failedCount) \(failedCount == 1 ? "file" : "files") could not be copied)"
@@ -208,8 +214,8 @@ enum FontSetPackager {
             let styles = family.stylesText
             switch family.source {
             case .adobe:
-                notCopied.append(name)
-                skippedLines.append("- \(name) (\(styles)): Adobe Fonts are managed by Creative Cloud. Adobe's terms do not allow copying these files. Activate this font in Creative Cloud instead.")
+                adobeFamilies.append(name)
+                adobeLines.append("- \(name) (\(styles))")
             case .system, .library:
                 notCopied.append(name)
                 let reason = family.source == .system
@@ -267,17 +273,19 @@ enum FontSetPackager {
         let stamp = formatter.string(from: date)
 
         var text = "\(setName)\n"
-        text += "Packaged by FontDesk on \(stamp)\n\n"
-        text += "Copied fonts (\(copiedLines.count)):\n"
+        text += "Font List — \(stamp)\n\n"
+        text += "Packaged fonts (\(copiedLines.count)):\n"
         text += copiedLines.isEmpty ? "None\n" : copiedLines.joined(separator: "\n") + "\n"
-        text += "\nNot copied (\(notCopied.count)):\n"
-        text += skippedLines.isEmpty ? "None\n" : skippedLines.joined(separator: "\n") + "\n"
-        text += "\nNotes:\n"
-        text += "- Copy this folder to keep the font set with your project.\n"
-        text += "- To install a copied font, use My Fonts > Add Font Files in FontDesk, or double-click the font file in Finder.\n"
-        text += "- Font sets in FontDesk work with installed fonts.\n"
-        if copiedInactive {
-            text += "- Fonts marked inactive were copied from FontDesk's Inactive Fonts folder.\n"
+        text += "\nNeeds Creative Cloud activation (\(adobeLines.count)):\n"
+        if adobeLines.isEmpty {
+            text += "None\n"
+        } else {
+            text += adobeLines.joined(separator: "\n") + "\n"
+            text += "Activate these Adobe Fonts in Creative Cloud with a valid, paid Adobe account that includes Adobe Fonts.\n"
+        }
+        if !skippedLines.isEmpty {
+            text += "\nOther fonts not copied (\(skippedLines.count)):\n"
+            text += skippedLines.joined(separator: "\n") + "\n"
         }
 
         let manifestURL = folderURL.appendingPathComponent(manifestName)
@@ -292,6 +300,7 @@ enum FontSetPackager {
             manifestURL: manifestURL,
             copiedFiles: copiedFiles,
             notCopiedFamilies: notCopied,
+            creativeCloudFamilies: adobeFamilies,
             failedFiles: failedFiles
         )
     }

@@ -132,7 +132,30 @@ extension ContentView {
         }
     }
 
+    // MARK: - Walkthrough
+
+    func presentWalkthrough() {
+        showWalkthrough = true
+    }
+
     // MARK: - Folders
+
+    /// Falls back to All Fonts when the sidebar item saved by the last session
+    /// no longer exists (for example, its font set was deleted).
+    func validateRestoredSidebarItem() {
+        switch sidebarItem {
+        case .none:
+            sidebarItem = .dashboard
+        case .set(let id)? where sets.set(id) == nil:
+            sidebarItem = .all
+        case .folder(let id)? where folders.folder(id) == nil:
+            sidebarItem = .all
+        case .website(let id)? where websites.website(id) == nil:
+            sidebarItem = .all
+        default:
+            break
+        }
+    }
 
     func ensureSelectionMatchesCollection() {
         if sidebarItem == .dashboard || currentWebsite != nil {
@@ -142,6 +165,12 @@ extension ContentView {
             if case .folder(let currentID, let family)? = preview.selection,
                currentID == id,
                folders.fonts(for: id).contains(where: { $0.family == family }) {
+                return
+            }
+            // Keep a restored folder selection until the first scan finishes.
+            if case .folder(let currentID, _)? = preview.selection,
+               currentID == id,
+               case .scanning? = folders.state(for: id) {
                 return
             }
             if let first = folders.fonts(for: id).first {
@@ -398,7 +427,7 @@ extension ContentView {
             notice.messageText = "No Font Files Can Be Copied"
             notice.informativeText = fontSet.families.isEmpty
                 ? "This font set has no fonts yet. FontDesk can still save the Font List.txt file to a folder."
-                : "Fonts from Adobe Creative Cloud, macOS and other apps are not copied. FontDesk can still save Font List.txt with the list of fonts and the reasons they are not copied."
+                : "Fonts from Adobe Creative Cloud, macOS and other apps are not copied. FontDesk can still save Font List.txt, a report that lists packaged fonts and fonts that need Creative Cloud activation with a valid paid Adobe account."
             notice.addButton(withTitle: "Save List Only…")
             notice.addButton(withTitle: "Cancel")
             guard notice.runModal() == .alertFirstButtonReturn else { return }
@@ -407,7 +436,7 @@ extension ContentView {
             notice.messageText = "Some Fonts Will Not Be Copied"
             let copyText = copyableNames.count == 1 ? "1 font" : "\(copyableNames.count) fonts"
             let skipText = skippedNames.count == 1 ? "1 font" : "\(skippedNames.count) fonts"
-            notice.informativeText = "FontDesk will copy the files for \(copyText) from My Fonts and FontDesk's Inactive Fonts folder. \(skipText) will be listed in Font List.txt but not copied: \(skippedNames.joined(separator: ", ")). Fonts from Adobe Creative Cloud, macOS and other apps are not copied."
+            notice.informativeText = "FontDesk will copy the files for \(copyText) from My Fonts and FontDesk's Inactive Fonts folder. \(skipText) will be listed in Font List.txt but not copied: \(skippedNames.joined(separator: ", ")). Fonts from Adobe Creative Cloud, macOS and other apps are not copied. Adobe Fonts need activation in Creative Cloud with a valid paid Adobe account."
             notice.addButton(withTitle: "Choose Folder…")
             notice.addButton(withTitle: "Cancel")
             guard notice.runModal() == .alertFirstButtonReturn else { return }
@@ -415,7 +444,7 @@ extension ContentView {
 
         let panel = NSOpenPanel()
         panel.title = "Package Font Set"
-        panel.message = "Choose where to save the folder for “\(fontSet.name)”. FontDesk makes a new folder there with the font files it can copy and a Font List.txt file."
+        panel.message = "Choose where to save the folder for “\(fontSet.name)”. FontDesk makes a new folder there with the font files it can copy and a Font List.txt report that lists packaged fonts and fonts that need Creative Cloud activation."
         panel.prompt = "Save Here"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

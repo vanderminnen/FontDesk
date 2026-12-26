@@ -15,6 +15,57 @@ enum SidebarItem: Hashable {
     case website(UUID)
 }
 
+/// Saves and loads the selected sidebar item, so FontDesk opens on the same
+/// page after the user quits and starts the app again.
+enum SidebarSelection {
+    private static let defaultsKey = "ui.sidebarItem"
+
+    static func load() -> SidebarItem? {
+        guard let raw = UserDefaults.standard.string(forKey: defaultsKey) else { return .dashboard }
+        return item(from: raw) ?? .dashboard
+    }
+
+    static func save(_ item: SidebarItem?) {
+        UserDefaults.standard.set(rawValue(for: item), forKey: defaultsKey)
+    }
+
+    private static func rawValue(for item: SidebarItem?) -> String {
+        switch item ?? .dashboard {
+        case .dashboard: return "dashboard"
+        case .all: return "all"
+        case .activeFonts: return "activeFonts"
+        case .adobe: return "adobe"
+        case .google: return "google"
+        case .user: return "user"
+        case .system: return "system"
+        case .set(let id): return "set:\(id.uuidString)"
+        case .folder(let id): return "folder:\(id.uuidString)"
+        case .website(let id): return "website:\(id.uuidString)"
+        }
+    }
+
+    private static func item(from raw: String) -> SidebarItem? {
+        switch raw {
+        case "dashboard": return .dashboard
+        case "all": return .all
+        case "activeFonts": return .activeFonts
+        case "adobe": return .adobe
+        case "google": return .google
+        case "user": return .user
+        case "system": return .system
+        default: break
+        }
+        let parts = raw.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let id = UUID(uuidString: parts[1]) else { return nil }
+        switch parts[0] {
+        case "set": return .set(id)
+        case "folder": return .folder(id)
+        case "website": return .website(id)
+        default: return nil
+        }
+    }
+}
+
 struct InfoAlert: Identifiable {
     let id = UUID()
     let title: String
@@ -54,8 +105,10 @@ struct ContentView: View {
     @EnvironmentObject var preview: PreviewModel
     @Environment(\.openWindow) var openWindow
 
-    @State var sidebarItem: SidebarItem? = .dashboard
-    @State var searchText = ""
+    @State var sidebarItem: SidebarItem? = SidebarSelection.load()
+    @AppStorage("ui.mainSearchText") var searchText = ""
+    @AppStorage("showWalkthroughAtStartup") var showWalkthroughAtStartup = true
+    @State var showWalkthrough = false
     @State var showGoogleFonts = false
     @State var googleFontsInitialSearch = ""
     @State var showAdobeFonts = false
@@ -256,9 +309,17 @@ struct ContentView: View {
         .task {
             if library.families.isEmpty { library.refresh() }
             inactiveFontNames = InactiveFontStore().heldFamilyNames()
+            validateRestoredSidebarItem()
+            ensureSelectionMatchesCollection()
             if preview.selection == nil {
                 preview.selection = filteredFamilies.first.map { .library($0.id) }
             }
+            if showWalkthroughAtStartup {
+                showWalkthrough = true
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .showFontDeskWalkthrough)) { _ in
+            presentWalkthrough()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             library.refresh()
@@ -267,6 +328,7 @@ struct ContentView: View {
         .onChange(of: sidebarItem) { oldValue, newValue in
             if oldValue != newValue {
                 websiteQuery = ""
+                SidebarSelection.save(newValue)
             }
             ensureSelectionMatchesCollection()
         }
@@ -308,6 +370,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showAdobeFonts) {
             AdobeFontsBrowser(startURL: adobeFontsURL, onClose: { showAdobeFonts = false })
+        }
+        .sheet(isPresented: $showWalkthrough) {
+            WalkthroughView()
         }
         .sheet(isPresented: $showFindFont) {
             FindFontFromImageSheet(

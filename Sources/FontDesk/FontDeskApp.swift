@@ -84,6 +84,11 @@ struct FontDeskApp: App {
                     ])
                 }
             }
+            CommandGroup(after: .appInfo) {
+                Button("Show Walkthrough") {
+                    NotificationCenter.default.post(name: .showFontDeskWalkthrough, object: nil)
+                }
+            }
         }
 
         Window("Font Preview", id: "preview") {
@@ -93,5 +98,9 @@ struct FontDeskApp: App {
                 .environmentObject(preview)
         }
         .defaultSize(width: 780, height: 560)
+
+        Settings {
+            FontDeskSettingsView()
+        }
     }
 }
