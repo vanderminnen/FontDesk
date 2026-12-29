@@ -1,0 +1,28 @@
+name: Build DMG and attach to release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-15-intel
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build the DMG
+        run: bash scripts/build-dmg.sh
+
+      - name: Attach the DMG to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          TAG="v$VERSION"
+          gh release upload "$TAG" "FontDesk-$VERSION.dmg" --clobber
