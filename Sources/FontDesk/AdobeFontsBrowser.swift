@@ -514,7 +514,8 @@ struct AdobeFontsBrowser: View {
             AdobeFontsWebView(startURL: startURL, styleEnabled: styleSheetEnabled, model: web)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 1000, height: 700)
+        .frame(minWidth: 760, idealWidth: 1000, maxWidth: .infinity, minHeight: 520, idealHeight: 700, maxHeight: .infinity)
+        .background(ResizableSheetWindow(initialSize: NSSize(width: 1000, height: 700), minSize: NSSize(width: 760, height: 520)))
         .background(Color(nsColor: .windowBackgroundColor))
         .onReceive(refreshTimer) { _ in
             library.refresh()
