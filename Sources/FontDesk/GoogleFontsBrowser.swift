@@ -44,7 +44,8 @@ struct GoogleFontsBrowser: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(width: 800, height: 580)
+        .frame(minWidth: 680, idealWidth: 800, maxWidth: .infinity, minHeight: 460, idealHeight: 580, maxHeight: .infinity)
+        .background(ResizableSheetWindow(initialSize: NSSize(width: 800, height: 580), minSize: NSSize(width: 680, height: 460)))
         .background(Color(nsColor: .windowBackgroundColor))
         .task {
             let trimmed = initialSearch.trimmingCharacters(in: .whitespacesAndNewlines)
