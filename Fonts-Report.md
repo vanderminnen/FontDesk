@@ -1,7 +1,7 @@
 # FontDesk Font Report
 
 Date: December 26, 2026
-App build: FontDesk 1.0 (`FontDesk-1.0.dmg`, 48,261,060 bytes, SHA-256 `def33d832d859551af5e9f172e46d65436bfe08638ba717b404d66e4754c5faa`)
+App build: FontDesk 1.0 (`FontDesk-1.0.dmg`, 45,775,930 bytes, SHA-256 `d41f3357149e8418eb2481e79abba0151c719ecad29383048f0a7f1e0ce5f226`)
 
 This report lists:
 
@@ -119,4 +119,4 @@ Font library scan on this Mac: 305 families in total.
 - `Resources/FontForge-NOTICE.txt` and `OFL.txt`: FontForge and bundled font licenses.
 - Adobe: Adobe Fonts Product Specific Terms (June 18, 2024); Adobe HelpX "System and subscription requirements for Adobe Fonts"; Adobe Fonts licensing FAQ.
 - Adobe Fonts API docs: "Authentication in the Typekit API" (`fonts.adobe.com/docs/api/auth`); Adobe Fonts developer page (`adobedocs.github.io/fonts`), checked December 26, 2026.
-- `Sources/FontDesk/AdobeFontsBrowser.swift`: the Adobe Fonts window keeps the session (`WKWebsiteDataStore.default()`).
+- `Sources/FontDesk/AdobeFontsBrowser.swift`: the Adobe Fonts window keeps the Adobe session (`WKWebsiteDataStore.default()`).
