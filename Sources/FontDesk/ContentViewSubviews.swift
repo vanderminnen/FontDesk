@@ -1,5 +1,102 @@
+import AppKit
 import SwiftUI
 
+/// Lets the user drag the edges of the sheet that hosts this view to change
+/// its size. It also sets the size the sheet opens with.
+struct ResizableSheetWindow: NSViewRepresentable {
+    let initialSize: NSSize
+    let minSize: NSSize
+
+    func makeNSView(context: Context) -> SheetWindowProbe {
+        SheetWindowProbe(initialSize: initialSize, minSize: minSize)
+    }
+
+    func updateNSView(_ nsView: SheetWindowProbe, context: Context) {}
+}
+
+final class SheetWindowProbe: NSView {
+    private let initialSize: NSSize
+    private let minSize: NSSize
+    private var didConfigure = false
+    private var didSetInitialSize = false
+    private var maskObservation: NSKeyValueObservation?
+    private var minSizeObservation: NSKeyValueObservation?
+    private var resizeObserver: NSObjectProtocol?
+
+    deinit {
+        if let resizeObserver {
+            NotificationCenter.default.removeObserver(resizeObserver)
+        }
+    }
+
+    init(initialSize: NSSize, minSize: NSSize) {
+        self.initialSize = initialSize
+        self.minSize = minSize
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window, !didConfigure else { return }
+        didConfigure = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window else { return }
+            self.configure(window)
+            // SwiftUI sets the window back to a fixed size when it updates the
+            // sheet. Add the resizable style again each time that happens.
+            self.maskObservation = window.observe(\.styleMask, options: [.new]) { [weak self, weak window] _, _ in
+                guard let self, let window, !window.styleMask.contains(.resizable) else { return }
+                DispatchQueue.main.async { [weak self, weak window] in
+                    guard let self, let window else { return }
+                    self.configure(window)
+                }
+            }
+            self.minSizeObservation = window.observe(\.minSize, options: [.new]) { [weak self, weak window] _, change in
+                guard let self, let window, change.newValue != self.minSize else { return }
+                DispatchQueue.main.async { [weak self, weak window] in
+                    guard let self, let window else { return }
+                    self.configure(window)
+                }
+            }
+            self.resizeObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.didResizeNotification,
+                object: window,
+                queue: .main
+            ) { [weak self, weak window] _ in
+                guard let self, let window else { return }
+                self.clampToMinSize(window)
+            }
+        }
+    }
+
+    private func configure(_ window: NSWindow) {
+        if !window.styleMask.contains(.resizable) {
+            window.styleMask.insert(.resizable)
+        }
+        window.minSize = minSize
+        if !didSetInitialSize {
+            didSetInitialSize = true
+            window.setContentSize(initialSize)
+        }
+    }
+
+    /// A sheet changes size around its center. If SwiftUI clears the minimum
+    /// size, grow the sheet back to the minimum after a resize.
+    private func clampToMinSize(_ window: NSWindow) {
+        let size = window.frame.size
+        guard size.width < minSize.width || size.height < minSize.height else { return }
+        let target = NSSize(width: max(size.width, minSize.width), height: max(size.height, minSize.height))
+        var frame = window.frame
+        frame.origin.x -= (target.width - size.width) / 2
+        frame.origin.y -= (target.height - size.height) / 2
+        frame.size = target
+        window.setFrame(frame, display: true)
+    }
+}
 
 // MARK: - Subviews
 
