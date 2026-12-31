@@ -1,15 +1,15 @@
 # FontDesk Font Report
 
 Date: December 31, 2026
-App build: FontDesk 1.0 (`FontDesk-1.0.dmg`, 48640878 bytes, SHA-256 `35bbc06d0d4e0217692793a6cfb904b118360029151fc7b7a58329854af0d589`)
+App build: FontDesk 1.0 (`FontDesk-1.0.dmg`, 48654641 bytes, SHA-256 `3bc58e076e89b4ee5fe1364fe3ba6567fbb1c475a2c154641d9f0fbfc15989ae`)
 
 This report lists:
 
-- the fonts that are inside the FontDesk app package (`FontDesk-FontDesk-1.0.dmg`),
+- the fonts that are inside the FontDesk app package (`FontDesk-FontDesk-FontDesk-1.0.dmg`),
 - the fonts that FontDesk can copy into a font set package,
 - the fonts that need activation with Creative Cloud and a valid paid Adobe account.
 
-## 1. Fonts inside FontDesk-FontDesk-1.0.dmg
+## 1. Fonts inside FontDesk-FontDesk-FontDesk-1.0.dmg
 
 The disk image contains `FontDesk.app`, `Read Me.txt`, and the Applications link.
 
@@ -58,7 +58,7 @@ Your font set `font set 1` contains one font:
 | Montserrat | 17 (Thin to Black, with italics) | `Montserrat-*.ttf` | Installed from Google Fonts in FontDesk. Open license (SIL Open Font License). Free for personal and commercial use. |
 
 - Montserrat is not in `font set 1`. Add Montserrat to a font set first if you want to package it.
-- `~/Library/Fonts` is empty right now. Montserrat was removed with Remove Font. Montserrat is not inside `FontDesk-FontDesk-1.0.dmg`.
+- `~/Library/Fonts` is empty right now. Montserrat was removed with Remove Font. Montserrat is not inside `FontDesk-FontDesk-FontDesk-1.0.dmg`.
 - There are two older Montserrat files directly in `/Library/Fonts` (`Montserrat-Regular.ttf`, `Montserrat-Bold.ttf`). They are all-users fonts. FontDesk does not copy them.
 
 ## 3. Fonts that need Creative Cloud activation
@@ -100,7 +100,7 @@ Use your own Adobe account with a paid plan:
 
 ## 4. Summary
 
-| Group | Count | Packaged in FontDesk-FontDesk-1.0.dmg | FontDesk can package it | Needs Creative Cloud activation |
+| Group | Count | Packaged in FontDesk-FontDesk-FontDesk-1.0.dmg | FontDesk can package it | Needs Creative Cloud activation |
 | --- | --- | --- | --- | --- |
 | Cantarell, Inconsolata (FontForge helper) | 2 families, 6 files | Yes (inside FontForge.app only) | No | No |
 | Montserrat (My Fonts) | 1 family, 17 files | No | Yes, if added to a font set | No |
@@ -114,7 +114,7 @@ Font library scan on this Mac: 305 families in total.
 ## Sources
 
 - Font library scan with CoreText on this Mac (December 26, 2026).
-- `FontDesk-FontDesk-1.0.dmg` contents, mounted read-only.
+- `FontDesk-FontDesk-FontDesk-1.0.dmg` contents, mounted read-only.
 - `Sources/FontDesk/FontSetPackager.swift`: copy rules for Package Font Set.
 - `Resources/FontForge-NOTICE.txt` and `OFL.txt`: FontForge and bundled font licenses.
 - Adobe: Adobe Fonts Product Specific Terms (June 18, 2024); Adobe HelpX "System and subscription requirements for Adobe Fonts"; Adobe Fonts licensing FAQ.
