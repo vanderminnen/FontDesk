@@ -34,6 +34,17 @@ enum AdobeFontsService {
         creativeCloudAppURL != nil
     }
 
+    /// Opens the Creative Cloud desktop app, where you can manage and turn
+    /// Adobe fonts on or off. Opens Adobe's website when the app is not installed.
+    @MainActor
+    static func openCreativeCloud() {
+        if let url = creativeCloudAppURL {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        } else if let web = URL(string: "https://creativecloud.adobe.com") {
+            NSWorkspace.shared.open(web)
+        }
+    }
+
     /// Adobe sign-in and font pages stay in the pop-up window. Links to other
     /// sites open in the default browser.
     static func isAdobeHost(_ host: String) -> Bool {
@@ -680,6 +691,12 @@ struct AdobeFontsBrowser: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .help("Use FontDesk's colors, fonts and buttons on Adobe Fonts pages. Adobe sign-in pages are never changed.")
+                Button {
+                    AdobeFontsService.openCreativeCloud()
+                } label: {
+                    Label("Open Creative Cloud", systemImage: "cloud")
+                }
+                .help("Open the Creative Cloud desktop app to manage and turn Adobe fonts on or off")
                 Spacer(minLength: 8)
                 Text(ServiceStatusText.adobe(count: library.adobeCount))
                     .font(.caption)
