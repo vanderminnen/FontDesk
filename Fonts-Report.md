@@ -1,7 +1,7 @@
 # FontDesk Font Report
 
-Date: December 30, 2026
-App build: FontDesk 1.0 (`FontDesk-1.0.dmg`, 45,775,930 bytes, SHA-256 `d41f3357149e8418eb2481e79abba0151c719ecad29383048f0a7f1e0ce5f226`)
+Date: December 31, 2026
+App build: FontDesk 1.0 (`FontDesk-1.0.dmg`, 47,292,061 bytes, SHA-256 `1bb83c14d1686e3f2fb8011b755f5abe8a96c6f08ac2c442567afbf36ef7e707`)
 
 This report lists:
 
