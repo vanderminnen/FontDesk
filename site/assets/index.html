@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FontDesk — Font manager for macOS</title>
+  <meta name="description" content="FontDesk shows the fonts on your Mac and helps you organize, preview, activate and convert them.">
+  <style>
+    :root {
+      --ink: #1d1d1f;
+      --muted: #6e6e73;
+      --line: #d2d2d7;
+      --card: #ffffff;
+      --accent: #0071e3;
+      --bg: #f5f5f7;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+    header { background: linear-gradient(180deg, #ffffff 0%, var(--bg) 100%); }
+    .hero { padding: 64px 0 56px; text-align: center; }
+    .icon { width: 128px; height: 128px; border-radius: 28px; display: block; margin: 0 auto 24px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+    h1 { font-size: clamp(36px, 6vw, 56px); letter-spacing: -0.02em; margin: 0 0 12px; }
+    .tagline { font-size: clamp(18px, 2.4vw, 22px); color: var(--muted); max-width: 620px; margin: 0 auto 32px; }
+    .cta { display: inline-flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+      display: inline-block; padding: 13px 26px; border-radius: 999px; text-decoration: none;
+      font-weight: 600; font-size: 16px; transition: transform .12s ease, opacity .12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: .92; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    .meta { margin-top: 18px; font-size: 13px; color: var(--muted); }
+    section { padding: 56px 0; }
+    section + section { border-top: 1px solid var(--line); }
+    h2 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -0.015em; margin: 0 0 28px; text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+    .card h3 { font-size: 17px; margin: 0 0 8px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .steps { counter-reset: step; display: grid; gap: 12px; max-width: 620px; margin: 0 auto; padding: 0; list-style: none; }
+    .steps li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 14px 52px; position: relative; font-size: 15px; }
+    .steps li::before {
+      counter-increment: step; content: counter(step);
+      position: absolute; left: 14px; top: 13px; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center;
+    }
+    .note { max-width: 620px; margin: 18px auto 0; font-size: 13px; color: var(--muted); text-align: center; }
+    .req { max-width: 620px; margin: 0 auto; padding: 0 0 0 20px; color: var(--muted); font-size: 15px; }
+    .req li { margin-bottom: 6px; }
+    footer { padding: 36px 0 48px; text-align: center; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap hero">
+      <img class="icon" src="/icon.jpg" alt="FontDesk app icon" width="128" height="128">
+      <h1>FontDesk</h1>
+      <p class="tagline">A font manager for macOS. Organize, preview, activate and convert your fonts. No account. No cloud.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/vanderminnen/FontDesk/releases/download/v1.0/FontDesk-1.0.dmg">Download for Mac</a>
+        <a class="btn btn-secondary" href="https://github.com/vanderminnen/FontDesk">View source on GitHub</a>
+      </div>
+      <p class="meta">Version 1.0 &nbsp;·&nbsp; 43.7 MB &nbsp;·&nbsp; macOS 14 or later</p>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="wrap">
+        <h2>What it does</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Font library</h3>
+            <p>See My Fonts, all-users fonts, macOS system fonts, Adobe Fonts and the FontDesk Inactive Fonts folder in one list.</p>
+          </div>
+          <div class="card">
+            <h3>Font sets</h3>
+            <p>Group fonts into sets. Drag fonts onto a set to add them. Activate or deactivate a set with one click.</p>
+          </div>
+          <div class="card">
+            <h3>Preview</h3>
+            <p>Try your own text in each font before you install it. Use the preview pane or a separate preview window.</p>
+          </div>
+          <div class="card">
+            <h3>Adobe Fonts</h3>
+            <p>Sign in to fonts.adobe.com inside a FontDesk pop-up window and add families. FontDesk keeps your session.</p>
+          </div>
+          <div class="card">
+            <h3>Google Fonts</h3>
+            <p>Search fonts.google.com in the app. Install a font into My Fonts or straight into a font set. No API key needed.</p>
+          </div>
+          <div class="card">
+            <h3>Find font from image</h3>
+            <p>Upload a picture of text and get a list of fonts that look like it. Needs a free WhatFontIs.com API key.</p>
+          </div>
+          <div class="card">
+            <h3>Font packaging</h3>
+            <p>Copy a font set into one folder with a Font List.txt report. The report names Adobe Fonts that need activation.</p>
+          </div>
+          <div class="card">
+            <h3>Font conversion</h3>
+            <p>Convert one font, many fonts or a whole set with FontForge. Output: TTF, OTF, WOFF, WOFF2, PFB, PFM, AFM, SVG and more.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Install</h2>
+        <ol class="steps">
+          <li>Download <strong>FontDesk-1.0.dmg</strong>.</li>
+          <li>Open the disk image.</li>
+          <li>Drag FontDesk into the Applications folder.</li>
+          <li>Open FontDesk.</li>
+        </ol>
+        <p class="note">FontDesk is not notarized by Apple. If macOS blocks it, open System Settings &gt; Privacy &amp; Security, click "Open Anyway", then click "Open Anyway" again.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Requirements</h2>
+        <ul class="req">
+          <li>macOS 14 or later</li>
+          <li>Intel Mac, or Apple silicon Mac with Rosetta 2</li>
+          <li>Adobe Fonts need the Creative Cloud desktop app and an Adobe account with Adobe Fonts</li>
+          <li>Find font from image needs a free WhatFontIs.com account and API key</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>FontDesk runs on your Mac. It has no account and no cloud service.</p>
+      <p><a href="https://github.com/vanderminnen/FontDesk/releases">Releases</a> &nbsp;·&nbsp; <a href="https://github.com/vanderminnen/FontDesk">Source code</a></p>
+    </div>
+  </footer>
+</body>
+</html>
