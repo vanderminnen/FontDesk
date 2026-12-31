@@ -14,6 +14,7 @@ extension ContentView {
                 } label: {
                     Label("Update Available", systemImage: "arrow.down.circle")
                 }
+                .labelStyle(.titleAndIcon)
                 .help("FontDesk \(version) is available. Open the download page.")
             }
         }
