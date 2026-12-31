@@ -25,7 +25,7 @@ FontDesk is a font manager for macOS. It shows the fonts on your Mac and helps y
 ## Install
 
 1. Open the [Releases page](https://github.com/vanderminnen/FontDesk/releases).
-2. Download `FontDesk-1.0.dmg`.
+2. Download [FontDesk-1.0.dmg](https://github.com/vanderminnen/FontDesk/releases/download/v1.0/FontDesk-1.0.dmg).
 3. Open the disk image.
 4. Drag FontDesk into the Applications folder.
 5. Open FontDesk.
