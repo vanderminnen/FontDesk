@@ -56,6 +56,7 @@ struct FontDeskApp: App {
     @StateObject private var websiteStore = WebsiteStore()
     @StateObject private var savedServerStore = SavedServerStore()
     @StateObject private var preview = PreviewModel()
+    @StateObject private var updater = UpdateChecker()
 
     var body: some Scene {
         WindowGroup {
@@ -67,6 +68,7 @@ struct FontDeskApp: App {
                 .environmentObject(websiteStore)
                 .environmentObject(savedServerStore)
                 .environmentObject(preview)
+                .environmentObject(updater)
                 .frame(minWidth: 980, minHeight: 620)
         }
         .defaultSize(width: 1220, height: 780)
@@ -76,7 +78,7 @@ struct FontDeskApp: App {
                 Button("About FontDesk") {
                     NSApp.orderFrontStandardAboutPanel(options: [
                         .applicationName: "FontDesk",
-                        .applicationVersion: "1.0",
+                        .applicationVersion: UpdateChecker.currentVersion,
                         .credits: NSAttributedString(
                             string: "A local font dashboard for macOS.\nAdobe Fonts are added at fonts.adobe.com in a FontDesk pop-up window and installed by Creative Cloud.\nGoogle Fonts are downloaded from fonts.google.com into My Fonts.\nFind Font from Image uses WhatFontIs.com and needs a free WhatFontIs API key.\nFont conversion uses FontForge (GPL license).\nFont websites open in your browser.\nServer passwords are stored in your Mac's Keychain.",
                             attributes: [.font: NSFont.systemFont(ofSize: 11)]
@@ -87,6 +89,9 @@ struct FontDeskApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Show Walkthrough") {
                     NotificationCenter.default.post(name: .showFontDeskWalkthrough, object: nil)
+                }
+                Button("Check for Updates…") {
+                    Task { await updater.checkNow() }
                 }
             }
         }

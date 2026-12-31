@@ -477,6 +477,109 @@ enum AdobeFontsStyleSheet {
     }
 }
 
+/// A rough sign-in state of the Adobe page in the pop-up window. The state
+/// comes from page text that the probe script sees, not from an Adobe API.
+enum AdobeSignInState: String {
+    case unknown
+    case signedOut
+    case signedIn
+    case signingIn
+}
+
+/// Script that reports the Adobe sign-in state of the page. It runs on a short
+/// timer because Adobe Fonts changes pages without a full reload. It posts
+/// "signingIn", "signedOut" or "signedIn" to the app when the state changes.
+/// The check is a heuristic: it looks for sign-in and sign-out controls in the
+/// page, including open shadow roots.
+enum AdobeFontsAuthProbe {
+    static let script = """
+    (function () {
+      function isVisible(el) {
+        try {
+          if (!el || el.hidden) return false;
+          var style = window.getComputedStyle(el);
+          if (style && (style.display === "none" || style.visibility === "hidden" || style.opacity === "0")) return false;
+          var rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        } catch (e) { return false; }
+      }
+      function collectControls(root, texts, out) {
+        if (!root || !root.querySelectorAll) return;
+        var nodes;
+        try { nodes = root.querySelectorAll("*"); } catch (e) { return; }
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          try {
+            var tag = (el.tagName || "").toLowerCase();
+            var role = (el.getAttribute && el.getAttribute("role")) || "";
+            var isControl = tag === "a" || tag === "button" || role === "button" || role === "link";
+            if (isControl && isVisible(el)) {
+              var text = (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim();
+              if (text && text.length <= 40) texts.push(text);
+              var label = (el.getAttribute("aria-label") || "") + " " + (el.getAttribute("title") || "");
+              if (/account menu|your account|adobe account|profile menu|account avatar/i.test(label)) out.account = true;
+              var cls = typeof el.className === "string" ? el.className : "";
+              if (/avatar/i.test(cls) && (label.length > 1 || tag === "button")) out.account = true;
+            }
+            if (el.shadowRoot) collectControls(el.shadowRoot, texts, out);
+          } catch (e) {}
+        }
+      }
+      function isSignInHost(host) {
+        function endsWith(domain) {
+          return host === domain || host.slice(-(domain.length + 1)) === "." + domain;
+        }
+        if (endsWith("adobelogin.com")) return true;
+        if (endsWith("adobe.com")) {
+          var prefixes = ["auth.", "ims-", "ims.", "accounts."];
+          for (var i = 0; i < prefixes.length; i++) {
+            if (host.indexOf(prefixes[i]) === 0) return true;
+          }
+          if (host.indexOf("adobeid") >= 0) return true;
+        }
+        return false;
+      }
+      function computeState() {
+        var host = (window.location.hostname || "").toLowerCase();
+        var path = (window.location.pathname || "").toLowerCase();
+        if (isSignInHost(host) || path.indexOf("login") >= 0 || path.indexOf("signin") >= 0 || path.indexOf("sign-in") >= 0) {
+          return "signingIn";
+        }
+        if (host !== "fonts.adobe.com") return null;
+        try {
+          if (document.querySelector('input[type="password"]')) return "signingIn";
+        } catch (e) {}
+        var texts = [];
+        var out = { account: false };
+        collectControls(document, texts, out);
+        var signedOut = false;
+        var signedIn = false;
+        for (var i = 0; i < texts.length; i++) {
+          var text = texts[i];
+          if (/^sign[ -]?in$/i.test(text)) signedOut = true;
+          if (/^sign[ -]?out$/i.test(text)) signedIn = true;
+        }
+        if (signedIn || out.account) return "signedIn";
+        if (signedOut) return "signedOut";
+        return null;
+      }
+      function check() {
+        var state = null;
+        try { state = computeState(); } catch (e) { return; }
+        if (!state || window.__fontdeskAdobeAuthState === state) return;
+        window.__fontdeskAdobeAuthState = state;
+        try {
+          var handlers = window.webkit && window.webkit.messageHandlers;
+          if (handlers && handlers.fontdeskAdobeAuth) {
+            handlers.fontdeskAdobeAuth.postMessage(state);
+          }
+        } catch (e) {}
+      }
+      window.setInterval(check, 2000);
+    })();
+    """
+}
+
 /// Navigation state of the Adobe Fonts web view.
 @MainActor
 final class AdobeFontsWebModel: ObservableObject {
@@ -486,6 +589,8 @@ final class AdobeFontsWebModel: ObservableObject {
     /// A note shown when an Adobe sign-in button opened an external sign-in
     /// provider in the browser instead of signing in inside the pop-up.
     @Published var signInNote: String?
+    /// The sign-in state that the probe script last reported for this page.
+    @Published var signInState: AdobeSignInState = .unknown
     weak var webView: WKWebView?
 
     func goBack() { webView?.goBack() }
@@ -589,9 +694,32 @@ struct AdobeFontsBrowser: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let authNotice = authNotice {
+                Label(authNotice, systemImage: authNoticeIcon)
+                    .font(.caption)
+                    .foregroundStyle(web.signInState == .signedOut ? Color.orange : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
+    }
+
+    /// A clear message when the page shows that the user is signed out or is
+    /// on an Adobe sign-in page, so they know why a font does not activate.
+    private var authNotice: String? {
+        switch web.signInState {
+        case .signedOut:
+            return "You are not signed in to Adobe. Sign in with your Adobe ID in this window. Adobe fonts install only through the Creative Cloud app with a valid, paid Adobe account that includes Adobe Fonts."
+        case .signingIn:
+            return "Sign in with your Adobe ID. Most Adobe Fonts need a paid plan that includes Adobe Fonts. A free account gets only the small basic library."
+        case .signedIn, .unknown:
+            return nil
+        }
+    }
+
+    private var authNoticeIcon: String {
+        web.signInState == .signedOut ? "exclamationmark.triangle" : "info.circle"
     }
 
     private var headerSubtitle: String {
@@ -624,6 +752,12 @@ struct AdobeFontsWebView: NSViewRepresentable {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
+        controller.addUserScript(WKUserScript(
+            source: AdobeFontsAuthProbe.script,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        controller.add(context.coordinator, name: AdobeFontsWebView.authMessageName)
         configuration.userContentController = controller
         let webView = WKWebView(frame: .zero, configuration: configuration)
         // Some Adobe pages check for a Safari user agent before they show the full site.
@@ -641,8 +775,19 @@ struct AdobeFontsWebView: NSViewRepresentable {
         context.coordinator.setStyleEnabled(styleEnabled, in: nsView)
     }
 
+    /// Removes the script message handler and the user scripts when the pop-up
+    /// closes, so the coordinator and the web view can be released.
+    static func dismantleNSView(_ nsView: WKWebView, coordinator: Coordinator) {
+        nsView.configuration.userContentController.removeScriptMessageHandler(forName: authMessageName)
+        nsView.navigationDelegate = nil
+        nsView.uiDelegate = nil
+        coordinator.webView = nil
+    }
+
+    static let authMessageName = "fontdeskAdobeAuth"
+
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let model: AdobeFontsWebModel
         private var styleEnabled: Bool
         weak var webView: WKWebView?
@@ -650,6 +795,14 @@ struct AdobeFontsWebView: NSViewRepresentable {
         init(model: AdobeFontsWebModel, styleEnabled: Bool) {
             self.model = model
             self.styleEnabled = styleEnabled
+        }
+
+        /// The probe script reports the Adobe sign-in state of the page here.
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == AdobeFontsWebView.authMessageName,
+                  let raw = message.body as? String,
+                  let state = AdobeSignInState(rawValue: raw) else { return }
+            model.signInState = state
         }
 
         /// Turns the FontDesk style sheet on or off in the page that is open.

@@ -7,6 +7,16 @@ extension ContentView {
 
     @ToolbarContentBuilder
     var toolbarContent: some ToolbarContent {
+        if let version = updater.availableVersion {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    updater.openDownload()
+                } label: {
+                    Label("Update Available", systemImage: "arrow.down.circle")
+                }
+                .help("FontDesk \(version) is available. Open the download page.")
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             Button {
                 openWindow(id: "preview")

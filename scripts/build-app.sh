@@ -10,13 +10,16 @@ if [ ! -d Resources/FontForge.app ]; then
     bash scripts/fetch-fontforge.sh
 fi
 
-swift build -c "$CONFIG" --product "$APP_NAME"
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+# Build for Intel and Apple silicon, then join the two builds into one app.
+swift build -c "$CONFIG" --product "$APP_NAME" --arch x86_64
+INTEL_BIN_DIR="$(swift build -c "$CONFIG" --product "$APP_NAME" --arch x86_64 --show-bin-path)"
+swift build -c "$CONFIG" --product "$APP_NAME" --arch arm64
+APPLE_BIN_DIR="$(swift build -c "$CONFIG" --product "$APP_NAME" --arch arm64 --show-bin-path)"
 APP_DIR="$PWD/$APP_NAME.app"
 
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
-cp "$BIN_DIR/$APP_NAME" "$APP_DIR/Contents/MacOS/$APP_NAME"
+lipo -create "$INTEL_BIN_DIR/$APP_NAME" "$APPLE_BIN_DIR/$APP_NAME" -output "$APP_DIR/Contents/MacOS/$APP_NAME"
 cp Resources/Info.plist "$APP_DIR/Contents/Info.plist"
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"

@@ -2,6 +2,11 @@ name: Build DMG and attach to release
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (for example 1.0). Leave empty to use Resources/Info.plist.'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -16,13 +21,117 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v4
 
+      - name: Find the version and tag
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+            if [ -z "$VERSION" ]; then
+              VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+            fi
+            TAG="v$VERSION"
+          fi
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          if [ "$VERSION" != "$PLIST_VERSION" ]; then
+            echo "::error::Version $VERSION does not match Resources/Info.plist ($PLIST_VERSION). Update Info.plist first."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Build the DMG
         run: bash scripts/build-dmg.sh
 
-      - name: Attach the DMG to the release
+      - name: Write the checksum file
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          shasum -a 256 "FontDesk-$VERSION.dmg" > "FontDesk-$VERSION.dmg.sha256"
+          cat "FontDesk-$VERSION.dmg.sha256"
+
+      - name: Attach the DMG and checksum to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
-          TAG="v$VERSION"
-          gh release upload "$TAG" "FontDesk-$VERSION.dmg" --clobber
+          TAG="${{ steps.version.outputs.tag }}"
+          VERSION="${{ steps.version.outputs.version }}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "FontDesk $VERSION" --notes "FontDesk $VERSION for macOS 14 or later." --target main
+          fi
+          gh release upload "$TAG" "FontDesk-$VERSION.dmg" "FontDesk-$VERSION.dmg.sha256" --clobber
+
+      - name: Add the What's new notes to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          VERSION="${{ steps.version.outputs.version }}"
+          NOTES="$(mktemp)"
+          if [ -f CHANGELOG.md ]; then
+            awk -v ver="$VERSION" '
+              index($0, "## " ver) == 1 && (length($0) == length("## " ver) || substr($0, length("## " ver) + 1, 1) !~ /[0-9.]/) { found = 1; next }
+              found && index($0, "## ") == 1 { exit }
+              found { print }
+            ' CHANGELOG.md > "$NOTES"
+          fi
+          DMG="FontDesk-$VERSION.dmg"
+          BODY="$(printf 'FontDesk %s for macOS 14 or later.\n\nDownload %s, open it, and drag FontDesk into the Applications folder. The SHA-256 file %s.sha256 lets you check the download.' "$VERSION" "$DMG" "$DMG")"
+          if [ -s "$NOTES" ]; then
+            {
+              echo "$BODY"
+              echo
+              echo "## What's new"
+              echo
+              cat "$NOTES"
+            } > "$NOTES.full"
+            mv "$NOTES.full" "$NOTES"
+          else
+            echo "$BODY" > "$NOTES"
+          fi
+          gh release edit "$TAG" --notes-file "$NOTES"
+
+      - name: Update README download link, Fonts-Report.md and the download page
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          VERSION="${{ steps.version.outputs.version }}"
+          DMG="FontDesk-$VERSION.dmg"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+
+          # README: point the download link at this release and this file name.
+          sed -i '' -E \
+            -e "s#releases/download/v[0-9.]+/FontDesk-[0-9.]+\\.dmg#releases/download/$TAG/$DMG#g" \
+            -e "s#FontDesk-[0-9.]+\\.dmg\\.sha256#FontDesk-$VERSION.dmg.sha256#g" \
+            -e "s#FontDesk-[0-9.]+\\.dmg#$DMG#g" \
+            README.md
+
+          # Fonts-Report.md: the date, size and SHA-256 of the new DMG.
+          export REPORT_DATE SIZE SHA VERSION DMG
+          REPORT_DATE="$(date -u '+%B %-d, %Y')"
+          SIZE="$(wc -c < "$DMG" | tr -d ' ')"
+          SHA="$(shasum -a 256 "$DMG" | awk '{print $1}')"
+          perl -0pi -e 's/FontDesk-[0-9.]+\.dmg/FontDesk-$ENV{DMG}/g; s/^Date: .*$/Date: $ENV{REPORT_DATE}/m; s/^App build: .*$/App build: FontDesk $ENV{VERSION} (`$ENV{DMG}`, $ENV{SIZE} bytes, SHA-256 `$ENV{SHA}`)/m' Fonts-Report.md
+
+          # site/assets/index.html: the fallback version, size, file name and link for the download page.
+          # The live page reads the newest release from GitHub when it loads. These values are the backup.
+          SIZE_MB="$(awk -v bytes="$SIZE" 'BEGIN { printf "%.1f MB", bytes / 1048576 }')"
+          export TAG SIZE_MB
+          perl -0pi -e '
+            s{(<a\b[^>]*\bdata-release-link\b[^>]*\bhref=")[^"]*(")}{$1 . "https://github.com/vanderminnen/FontDesk/releases/download/$ENV{TAG}/$ENV{DMG}" . $2}ge;
+            s{(<span data-release-version>)[^<]*(</span>)}{$1 . $ENV{VERSION} . $2}ge;
+            s{(<span data-release-size>)[^<]*(</span>)}{$1 . $ENV{SIZE_MB} . $2}ge;
+            s{(<strong data-release-file>)[^<]*(</strong>)}{$1 . $ENV{DMG} . $2}ge;
+          ' site/assets/index.html
+
+          git add README.md Fonts-Report.md site/assets/index.html
+          if git diff --cached --quiet; then
+            echo "README.md, Fonts-Report.md and the download page are already up to date."
+          else
+            git commit -m "Update README, Fonts-Report.md and the download page for $TAG"
+            git pull --rebase origin main
+            git push origin main
+          fi

@@ -103,6 +103,7 @@ struct ContentView: View {
     @EnvironmentObject var websites: WebsiteStore
     @EnvironmentObject var servers: SavedServerStore
     @EnvironmentObject var preview: PreviewModel
+    @EnvironmentObject var updater: UpdateChecker
     @Environment(\.openWindow) var openWindow
 
     @State var sidebarItem: SidebarItem? = SidebarSelection.load()
@@ -317,6 +318,7 @@ struct ContentView: View {
             if showWalkthroughAtStartup {
                 showWalkthrough = true
             }
+            await updater.checkOnLaunch()
         }
         .onReceive(NotificationCenter.default.publisher(for: .showFontDeskWalkthrough)) { _ in
             presentWalkthrough()

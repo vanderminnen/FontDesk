@@ -32,8 +32,8 @@ FontDesk is not notarized by Apple. If macOS blocks FontDesk:
 3. Scroll down and click "Open Anyway".
 4. Click "Open Anyway" again and type your password if asked.
 
-FontDesk needs macOS 14 or later. On an Apple silicon Mac, install Rosetta 2
-when macOS asks. The app then opens.
+FontDesk needs macOS 14 or later. On an Apple silicon Mac, font conversion
+needs Rosetta 2, because the FontForge helper is an Intel app.
 
 Font conversion uses FontForge (GPL license). See Resources/FontForge-COPYING.txt
 inside the app for the license text.
